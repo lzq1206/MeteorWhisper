@@ -2,15 +2,24 @@ name: Sync Japan RMOB Meteor Radar
 
 on:
   schedule:
-    # Run hourly at :17 UTC
-    - cron: '17 * * * *'
+    - cron: '3,33 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/fetch_japan_rmob.py
+      - .github/workflows/update-japan-radar.yml
+
+concurrency:
+  group: japan-radar-sync
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
   sync-rmob:
+    timeout-minutes: 8
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,5 +42,6 @@ jobs:
             echo "No new radar data to commit."
           else
             git commit -m "chore: sync Japan RMOB live meteor radar data"
-            git push
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi

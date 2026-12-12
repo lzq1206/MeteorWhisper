@@ -7,6 +7,7 @@ Zero third-party dependencies (Python 3 stdlib only).
 """
 import datetime as dt
 import json
+import math
 import re
 import statistics
 import urllib.request
@@ -34,7 +35,8 @@ def fetch_text(url: str, timeout: int = 20) -> str | None:
             if resp.status != 200:
                 return None
             return resp.read().decode("latin-1", errors="ignore")
-    except Exception:
+    except OSError as error:
+        print(f"::warning::RMOB {url}: {error}")
         return None
 
 
@@ -62,7 +64,7 @@ def parse_rmob_txt(text: str, year: int, month: int) -> dict[int, float]:
                 val = float(token)
             except ValueError:
                 continue
-            if val < 0:
+            if not math.isfinite(val) or val < 0:
                 continue
             try:
                 ts = dt.datetime(year, month, day, h, 30, tzinfo=dt.timezone.utc)
@@ -102,11 +104,16 @@ def main() -> None:
     cutoff_ms = int((now - dt.timedelta(days=21)).timestamp() * 1000)
     hours_sorted = sorted(k for k in per_hour.keys() if k >= cutoff_ms)
     medians = [statistics.median(per_hour[k]) for k in hours_sorted]
-    if medians:
-        sorted_meds = sorted(medians)
-        sporadic_base = sorted_meds[int(len(sorted_meds) * 0.25)]
-    else:
-        sporadic_base = 12.0
+    if not medians:
+        raise RuntimeError("No recent RMOB data. Keeping the previous snapshot.")
+    if OUT_PATH.exists():
+        previous = json.loads(OUT_PATH.read_text(encoding="utf-8")).get("hourly", [])
+        if previous and hours_sorted[-1] < previous[-1]["utc_ms"]:
+            raise RuntimeError("RMOB returned older data. Keeping the previous snapshot.")
+    latest = dt.datetime.fromtimestamp(hours_sorted[-1] / 1000, dt.timezone.utc)
+    print(f"::notice::Latest RMOB hour (UTC midpoint): {latest}, {len(active_stations)} stations")
+    sorted_meds = sorted(medians)
+    sporadic_base = sorted_meds[int(len(sorted_meds) * 0.25)]
 
     hourly_rows = []
     for k in hours_sorted:
