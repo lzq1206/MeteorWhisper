@@ -1,0 +1,37 @@
+name: Sync Japan RMOB Meteor Radar
+
+on:
+  schedule:
+    # Run hourly at :17 UTC
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-rmob:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch Japanese RMOB live hourly counts
+        run: python3 scripts/fetch_japan_rmob.py
+
+      - name: Commit updated radar data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/japan_radar_live.json
+          if git diff --staged --quiet; then
+            echo "No new radar data to commit."
+          else
+            git commit -m "chore: sync Japan RMOB live meteor radar data"
+            git push
+          fi

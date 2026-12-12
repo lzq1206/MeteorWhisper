@@ -1,8 +1,11 @@
-name: Deploy MetroWhisper to Pages
+name: Deploy MeteorWhisper to Pages
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Sync Japan RMOB Meteor Radar]
+    types: [completed]
 permissions:
   contents: read
   pages: write
@@ -12,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -22,8 +26,8 @@ jobs:
           persist-credentials: false
       - run: |
           mkdir -p _site/data
-          cp index.html _site/
-          cp data/meteor_showers.json _site/data/
+          cp index.html favicon.svg apple-touch-icon.png icon-512.png _site/
+          cp data/*.json _site/data/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

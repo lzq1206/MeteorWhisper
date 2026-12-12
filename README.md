@@ -1,20 +1,13 @@
-# MetroWhisper — 流星雨实际可见数量科学模拟器
+# MeteorWhisper
 
-基于国际流星组织（IMO）流星雨参数、耶鲁亮星表（Yale Bright Star Catalog）恒星计数模型与 Krisciunas & Schaefer (1991) 月光大气散射模型构建的交互式科学观测模拟器。
+**MeteorWhisper** 是一款面向天文观测者的流星雨实际可见流量与全天鱼眼模拟工具（纯静态零外网依赖内核，国内普通网络及野外断网环境均可直连运行）。
 
-## 核心算法
-1. **光污染 → 可见星空模拟**：由 Bortle 1–9 级或 SQM（mag/arcsec²）换算天空亮度（nanoLamberts）与极限星等（NELM），计算单半球可见恒星数 $N_\star$ 与留存比例 $R_{\star,\text{lp}}$。
-2. **星空比例倒推可见流星比例**：由 $R_\star$ 反演有效星等损失，结合各流星雨种群指数 $r$ 与典型亮度区间（$-4$ 至 $+6.5$ 等）积分计算可见流星留存率 $K_{\text{lp}}$。
-3. **辐射点高度几何模拟**：计算平行流星体束以仰角 $h_R$ 斜射入 100 km 大气烧蚀层的有效通量投影 $K_{\text{geo}} = \sin^\gamma(h_R)$，并支持按观测纬度生成整夜 12 小时预测曲线。
-4. **月光散射对星空与流星的二次缩减**：采用 Krisciunas & Schaefer (1991) 模型计算月相角 $\alpha$、月球高度 $h_M$ 与角距 $\rho$ 带来的散射增亮 $\Delta B_{\text{moon}}$，在线性亮度空间叠加后逆推月光衰减因子 $K_{\text{moon}}$。
+## 核心特性
+- **物理模型**：Bortle/SQM 光污染星数反推（Yale 亮星表）、Krisciunas & Schaefer (1991) 月光散射、辐射点高度衰减、地球向点昼夜追击效应、Poynting–Robertson 质量分选动态亮度分布。
+- **24 小时 & 极大前后一周连续视图**：六段天光背景色（白天/民用/航海/天文昏影/月光/纯黑夜）、四因子缩减占比统计、一键搜索「周边100km光污染最小地点」、内置离线矢量地图与地名检索。
+- **日本流星电波雷达实测叠加**：通过同源 `data/japan_radar_live.json` 在极大前后一周图叠加日本 RMOB 实时逐时电波回波（支持原始回波 / 估算 ZHRr 切换与手动导入 RMOB `.TXT`）。
 
-## 部署到 GitHub Pages (`lzq1206/MetroWhisper`)
-```bash
-git init
-git add .
-git commit -m "Deploy MetroWhisper scientific meteor shower simulator"
-git branch -M main
-git remote add origin https://github.com/lzq1206/MetroWhisper.git
-git push -u origin main
-```
-随后在仓库 **Settings → Pages** 中选择 `Deploy from a branch` → `main` / `/ (root)` 保存，等待 1–2 分钟即可通过 `https://lzq1206.github.io/MetroWhisper/` 访问。
+## GitHub Pages 部署与日本雷达自动同步
+1. 解压本压缩包并推送至 GitHub 仓库（如 `MeteorWhisper`），在仓库 **Settings → Pages** 中启用 `main` 分支根目录部署。
+2. 在仓库 **Settings → Actions → General → Workflow permissions** 中开启 **Read and write permissions**。
+3. 在 **Actions** 页面手动运行一次 `Sync Japan RMOB Meteor Radar`，之后每小时自动同步日本 RMOB 站点最新实测数据至 `data/japan_radar_live.json`，前端同源直读，无任何第三方跨域或外网阻塞。

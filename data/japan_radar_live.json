@@ -1,0 +1,7 @@
+{
+  "source": "RMOB Japan VHF Radio Meteor Stations",
+  "updated_utc": "",
+  "stations": [],
+  "hourly": [],
+  "note": "Populated automatically every hour by .github/workflows/update-japan-radar.yml"
+}
