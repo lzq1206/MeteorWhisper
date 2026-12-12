@@ -16,4 +16,4 @@
 
 ## 运行
 
-在仓库根目录运行 `python -m http.server`。GitHub Pages 通过 .github/workflows/pages.yml 部署。雷达数据由独立工作流每小时更新。
+在仓库根目录运行 `python -m http.server`。GitHub Pages 通过 .github/workflows/pages.yml 部署。雷达工作流计划在每小时第 3 和 33 分钟检查 RMOB 逐小时数据，GitHub 调度可能延迟。网页在前台每 5 分钟检查一次，回到前台或恢复网络时也会刷新。同步时间与最新观测时段中点均按观测地时区显示。

@@ -1346,7 +1346,7 @@ git push -u origin main</pre>
       enabled: true,
       mode: 'echoes', // 'echoes' | 'zhrr'
       sourceType: 'none', // 'live' | 'imported' | 'sample' | 'none'
-      updatedAt: '',
+      updatedAt: '', latestHour: 0, syncMs: 0, refreshFailed: false,
       stations: [],
       // Map of UTC hour floor (Math.floor(utcMs / 3600000)) -> { echoes, zhrr, nStations }
       hourlyMap: new Map()
@@ -1362,12 +1362,14 @@ git push -u origin main</pre>
         return;
       }
       if (radarState.sourceType === 'live') {
-        if (matchedCount > 0) {
-          dot.classList.add('live');
-          txt.textContent = `日本 RMOB 实时 · ${radarState.stations.length} 站 (${matchedCount}h 匹配 · 更新 ${radarState.updatedAt})`;
-        } else {
-          txt.textContent = `已同步日本 RMOB (${radarState.updatedAt}) · 当前选定周无实测重叠`;
-        }
+        const stale = Date.now() - radarState.latestHour * 3600000 > 3 * 3600000;
+        const warning = radarState.refreshFailed ? '刷新失败，保留上次数据' : stale ? '观测数据延迟' : '';
+        if (!warning && matchedCount) dot.classList.add('live');
+        const coverage = matchedCount ? matchedCount + ' 小时匹配' : '所选周无重叠';
+        const latest = clock.format((radarState.latestHour + 0.5) * 3600000);
+        txt.textContent = [warning, '日本 RMOB ' + radarState.stations.length + ' 站', coverage,
+          '最新观测时段中点 ' + latest.slice(5), '同步 ' + clock.format(radarState.syncMs).slice(5) + '（观测地时间）']
+          .filter(Boolean).join(' · ');
       } else if (radarState.sourceType === 'imported') {
         dot.classList.add('live');
         txt.textContent = matchedCount > 0
@@ -1375,7 +1377,7 @@ git push -u origin main</pre>
           : `已导入 ${radarState.stations.join('/')} · 当前选定周无重叠（请切换日期至对应月份）`;
       } else if (radarState.sourceType === 'sample') {
         dot.classList.add('sample');
-        txt.textContent = '示例电波回波（非实时 · 部署 GitHub Actions 后自动同步日本实测）';
+        txt.textContent = '示例电波回波 · 关闭预览可恢复自动更新';
       } else {
         txt.textContent = '未检测到同源雷达数据 · 可点击「导入 RMOB .TXT」或「示例回波预览」';
       }
@@ -1443,6 +1445,13 @@ git push -u origin main</pre>
         const zhrr = Number.isFinite(Number(row.zhrr)) ? Number(row.zhrr) : Math.max(0, echoes - 15) * 1.4;
         map.set(hk, { echoes, zhrr, nStations: Number(row.n) || (data.stations ? data.stations.length : 1) });
       }
+      if (!map.size) return false;
+      if (sourceType === 'live') {
+        const syncMs = Date.parse(data.updated_utc);
+        const latestHour = Math.max(...map.keys());
+        if (!Number.isFinite(syncMs) || latestHour < radarState.latestHour || syncMs < radarState.syncMs) return false;
+        Object.assign(radarState, { syncMs, latestHour, refreshFailed: false });
+      }
       radarState.hourlyMap = map;
       radarState.stations = Array.isArray(data.stations) ? data.stations : ['Japan-RMOB'];
       radarState.updatedAt = data.updated_utc ? data.updated_utc.slice(5, 16).replace('T', ' ') + ' UTC' : '刚刚';
@@ -1450,24 +1459,43 @@ git push -u origin main</pre>
       return map.size > 0;
     }
 
-    async function loadSameOriginRadar() {
-      // Strictly same-origin relative path: never connects to any external domain
-      if (window.location.protocol === 'file:') {
-        updateRadarStatusUI(0);
-        return;
-      }
+    let refreshingRadar = false;
+    const canRefreshRadar = () => radarState.enabled && ['none','live'].includes(radarState.sourceType);
+    async function refreshRadar() {
+      if (refreshingRadar || !canRefreshRadar() || location.protocol === 'file:') return;
+      refreshingRadar = true;
+      const snapshot = 'data/japan_radar_live.json';
+      // Pages can lag behind main. Use the public repository only if necessary.
+      const sources = ['./' + snapshot, 'https://raw.githubusercontent.com/lzq1206/MeteorWhisper/main/' + snapshot];
+      let loaded = false;
       try {
-        const res = await fetch('./data/japan_radar_live.json', { cache: 'no-store' });
-        if (!res.ok) { updateRadarStatusUI(0); return; }
-        const json = await res.json();
-        if (applyRadarJson(json, 'live')) {
-          draw24hChart();
-          drawWeekChart();
-        } else {
-          updateRadarStatusUI(0);
+        for (const url of sources) {
+          if (!canRefreshRadar()) return;
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 12000);
+          try {
+            const res = await fetch(url + '?v=' + Math.floor(Date.now()/300000), {
+              cache: 'no-store', signal: controller.signal, referrerPolicy: 'no-referrer'
+            });
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (!canRefreshRadar()) return;
+            if (applyRadarJson(data)) {
+              loaded = true;
+              if (Date.now() - radarState.syncMs < 3600000) break;
+            }
+          } catch (error) {
+            console.warn('RMOB refresh failed', error);
+          } finally {
+            clearTimeout(timeout);
+          }
         }
-      } catch (e) {
-        updateRadarStatusUI(0);
+        if (!canRefreshRadar()) return;
+        radarState.refreshFailed = !loaded;
+        draw24hChart();
+        drawWeekChart();
+      } finally {
+        refreshingRadar = false;
       }
     }
 
@@ -1488,7 +1516,7 @@ git push -u origin main</pre>
         const diurnal = 18 + 11 * Math.cos(((jstHour - 6) / 24) * 2 * Math.PI);
         // Shower echo contribution (24h all-weather VHF forward scatter, modulated by Japan radiant elevation)
         const dDate = new Date(pt.utcMs);
-        const radJpn = radecToAltAz(shower.ra, shower.dec, 35.66, 139.32, dDate);
+        const radJpn = eqToHoriz(shower.ra, shower.dec, 35.66, 139.32, julianDateFromUTC(dDate));
         const geoJpn = radJpn.alt > -5 ? Math.pow(Math.max(0.18, Math.sin(Math.max(5, radJpn.alt) * DEG)), 0.75) : 0.14;
         const jitter = 0.92 + 0.16 * Math.sin(hk * 1.73 + 0.5);
         const showerEcho = pt.dayZhr * 0.58 * geoJpn * jitter;
@@ -2658,6 +2686,7 @@ git push -u origin main</pre>
       // Japan Radar Overlay Controls
       document.getElementById('chkRadar').addEventListener('change', e => {
         radarState.enabled = e.target.checked;
+        if (radarState.enabled) refreshRadar();
         draw24hChart(); drawWeekChart();
       });
       document.getElementById('radarMode').addEventListener('change', e => {
@@ -2703,6 +2732,7 @@ git push -u origin main</pre>
           radarState.sourceType = 'none';
           radarState.hourlyMap.clear();
           draw24hChart(); drawWeekChart();
+          refreshRadar();
           showToast('已关闭示例电波预览');
         } else {
           buildSampleRadarForCurrentWeek();
@@ -2725,7 +2755,11 @@ git push -u origin main</pre>
         document.getElementById('atlasStatus').textContent=atlases.length===2 ? '东亚约 1 km · 全球约 5 km' :
           atlases.length ? '部分图层不可用，缺失区域使用估算值' : '图集加载失败，选点使用城市模型估算';
       });
-      loadSameOriginRadar();
+      refreshRadar();
+      const refreshVisibleRadar = () => { if (!document.hidden) refreshRadar(); };
+      setInterval(refreshVisibleRadar, 5 * 60 * 1000);
+      document.addEventListener('visibilitychange', refreshVisibleRadar);
+      window.addEventListener('online', refreshVisibleRadar);
       // Center mobile 7-day horizontal scroll on current/peak window
       const ws = document.getElementById('weekScroll');
       if (ws && ws.scrollWidth > ws.clientWidth) {
