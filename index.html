@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MetroWhisper — 流星雨可见流量与全天鱼眼模拟</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08090c;
+      --surface: #0f1116;
+      --surface-2: #0b0d12;
+      --hover: #151821;
+      --border: #1f232e;
+      --border-soft: #1a1e28;
+      --border-strong: #2d3342;
+      --text: #eef0f4;
+      --text-2: #cbd5e1;
+      --muted: #848b99;
+      --dim: #697080;
+      --blue: #7aa2f7;
+      --gold: #d4b483;
+      --purple: #c084fc;
+      --orange: #f9923c;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      letter-spacing: -0.01em;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+    @media (min-width: 640px) { .container { padding: 0 24px; } }
+
+    /* Header */
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .topbar-inner {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+    .brand-title { font-size: 14px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text); }
+    .brand-sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none; }
+    @media (min-width: 640px) { .brand-sub { display: inline; } }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    /* Layout & Panels */
+    main { padding: 20px 0 36px; display: flex; flex-direction: column; gap: 16px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .grid { display: grid; gap: 12px; }
+    .grid-loc { grid-template-columns: 1fr; align-items: end; }
+    @media (min-width: 768px) {
+      .grid-loc { grid-template-columns: 4.5fr 2.5fr 5fr; }
+    }
+    .grid-2 { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-time { grid-template-columns: 5fr 4fr 3fr; gap: 8px; align-items: end; }
+    .grid-5 { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (min-width: 640px) { .grid-5 { grid-template-columns: repeat(5, 1fr); } }
+    .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 640px) { .grid-4 { grid-template-columns: repeat(4, 1fr); } }
+    .grid-main { grid-template-columns: 1fr; gap: 16px; align-items: start; }
+    @media (min-width: 1024px) { .grid-main { grid-template-columns: 7fr 5fr; } }
+
+    /* Controls */
+    .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .field-label { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; display: block; margin-bottom: 6px; }
+    .label-row .field-label { margin-bottom: 0; }
+    .input, select {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus, select:focus { border-color: #6b7280; }
+    .btn {
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      color: var(--text-2);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--hover); color: #fff; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+    .btn-active, .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+      font-weight: 500;
+    }
+    .btn-active:hover, .btn-primary:hover { background: #ffffff; color: var(--bg); }
+    .link-btn {
+      background: none; border: none; padding: 0; color: var(--text-2);
+      font-size: 11px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+    }
+    .link-btn:hover { color: #fff; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 2px;
+      background: #272c38; border-radius: 2px; outline: none; margin: 6px 0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 12px; height: 12px;
+      border-radius: 50%; background: #e5e7eb; border: 1px solid var(--bg); cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { background: #fff; }
+    input[type="checkbox"] { accent-color: #cbd5e1; cursor: pointer; }
+
+    /* Flex helpers */
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .row-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .divider { border-top: 1px solid var(--border-soft); margin-top: 12px; padding-top: 12px; }
+    .hidden { display: none !important; }
+
+    /* Typography */
+    h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--text); }
+    .subtext { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 4px;
+      border: 1px solid var(--border-strong); color: var(--text-2); white-space: nowrap;
+    }
+
+    /* Legend swatches */
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 12px; height: 8px; border-radius: 2px; display: inline-block; }
+    .swatch-line { width: 14px; height: 2px; display: inline-block; }
+    .swatch-dash { width: 14px; height: 0; border-top: 1.5px dashed var(--blue); display: inline-block; }
+
+    /* Sub-cards */
+    .subcard {
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .bar-track { width: 100%; height: 4px; background: var(--border-soft); border-radius: 999px; margin-top: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; transition: width 0.15s ease; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 1.5px solid transparent;
+      padding: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text-2); }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+
+    /* Bortle 1-9 chips */
+    .bortle-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin: 6px 0; }
+    .bortle-chip {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 4px; padding: 4px 0; font-size: 11px; cursor: pointer; text-align: center;
+    }
+    .bortle-chip:hover { border-color: var(--border-strong); color: var(--text); }
+    .bortle-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+
+    /* Canvas containers */
+    .chart-box { position: relative; width: 100%; height: 260px; }
+    .chart-box-week { position: relative; width: 100%; height: 220px; }
+    .chart-box-sm { position: relative; width: 100%; height: 185px; }
+    .fisheye-wrap {
+      position: relative; width: 100%; height: 430px; background: #050608;
+      border: 1px solid var(--border-soft); border-radius: 6px; overflow: hidden;
+    }
+    .map-wrap {
+      position: relative; width: 100%; height: 310px; background: #06080c;
+      border: 1px solid var(--border); border-radius: 6px; overflow: hidden; cursor: crosshair;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Tooltip */
+    .chart-tooltip {
+      position: absolute; pointer-events: none; z-index: 20;
+      background: rgba(15, 17, 22, 0.95); border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 7px 10px; font-size: 11px; color: var(--text-2);
+      white-space: nowrap; display: none; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+    .search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+    .search-item {
+      text-align: left; padding: 7px 9px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; color: var(--text);
+    }
+    .search-item:hover { border-color: #4b5563; background: var(--hover); }
+    pre {
+      margin: 0; padding: 10px; border-radius: 6px; background: var(--bg);
+      border: 1px solid var(--border); font-size: 11px; color: var(--text-2); overflow-x: auto;
+    }
+    #toast {
+      position: fixed; bottom: 16px; right: 16px; z-index: 60;
+      padding: 8px 14px; border-radius: 6px; background: var(--hover);
+      border: 1px solid var(--border-strong); font-size: 12px; color: var(--text);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .hide-mobile { display: none; }
+    @media (min-width: 640px) { .hide-mobile { display: inline-block; } }
+  </style>
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-title">MetroWhisper</span>
+        <span class="brand-sub">流星雨实际可见流量与全天鱼眼模拟（零外网离线内核）</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="showerAutoTag" class="mono hide-mobile" style="font-size:11px;color:var(--muted);">自动匹配</span>
+        <select id="showerSelect" aria-label="选择流星雨" style="width:auto;max-width:210px;"></select>
+        <button id="btnPeakDate" type="button" class="btn">极大夜</button>
+        <button id="btnExportJson" type="button" class="btn hide-mobile">导出 JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Step 1: Location + Offline Map/Search + Device Time -->
+    <section class="panel">
+      <div class="grid grid-loc">
+        <!-- Location -->
+        <div>
+          <div class="label-row">
+            <label for="citySelect" class="field-label">观测地点</label>
+            <div class="row" style="gap:8px;">
+              <span id="geoStatus" style="font-size:11px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">本地定位中…</span>
+              <button id="btnLocate" type="button" class="link-btn">重新定位</button>
+            </div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <select id="citySelect" style="flex:1;min-width:0;"></select>
+            <button id="btnToggleMap" type="button" class="btn btn-sm">地图/搜索</button>
+            <button id="btnDarkSpot" type="button" class="btn btn-sm" title="在当前位置周边 100 km 范围内搜索光污染最小的观测区域">周边100km光污染最小地点</button>
+          </div>
+          <div id="darkSpotHint" class="hidden mono" style="font-size:11px;color:var(--muted);margin-top:5px;"></div>
+        </div>
+
+        <!-- Coordinates -->
+        <div class="grid grid-2">
+          <div>
+            <label for="inputLat" class="field-label">纬度 (°N)</label>
+            <input id="inputLat" type="number" step="0.01" min="-89" max="89" value="31.23" class="input mono" />
+          </div>
+          <div>
+            <label for="inputLon" class="field-label">经度 (°E)</label>
+            <input id="inputLon" type="number" step="0.01" min="-180" max="180" value="121.47" class="input mono" />
+          </div>
+        </div>
+
+        <!-- Date & Time -->
+        <div class="grid grid-time">
+          <div>
+            <label for="inputDate" class="field-label">观测日期</label>
+            <input id="inputDate" type="date" class="input mono" />
+          </div>
+          <div>
+            <label for="inputTime" class="field-label">当地时间</label>
+            <input id="inputTime" type="time" class="input mono" />
+          </div>
+          <div>
+            <button id="btnNow" type="button" class="btn" style="width:100%;">当前时刻</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time Scrubber -->
+      <div class="divider row-wrap" style="gap:10px;">
+        <span style="font-size:11px;color:var(--muted);">时间轴</span>
+        <input id="sliderTimeMin" type="range" min="0" max="1440" step="10" value="840" style="flex:1;min-width:150px;" />
+        <span id="timeAxisLabel" class="mono" style="font-size:12px;min-width:84px;text-align:right;">次日 02:00</span>
+        <span id="skyStateBadge" class="badge">纯黑夜</span>
+      </div>
+
+      <!-- Self-Contained Offline Map Picker & Place Search Drawer -->
+      <div id="mapPickerDrawer" class="hidden divider" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="row-wrap" style="gap:8px;">
+          <input id="placeSearchInput" type="text" placeholder="离线极速搜索全国城市、县区、暗夜观星地或国际城市（如：安吉、丽江、冷湖、拉萨、深圳、新加坡）" class="input" style="flex:1;min-width:200px;" />
+          <button id="btnPlaceSearch" type="button" class="btn btn-primary">搜索地点</button>
+          <button id="btnMapZoomIn" type="button" class="btn btn-sm" title="放大地图">＋</button>
+          <button id="btnMapZoomOut" type="button" class="btn btn-sm" title="缩小地图">－</button>
+          <button id="btnCloseMap" type="button" class="btn btn-sm">收起地图</button>
+        </div>
+        <div id="searchResultsBox" class="hidden search-grid"></div>
+        <div class="map-wrap">
+          <canvas id="offlineMapCanvas"></canvas>
+          <div style="position:absolute;bottom:8px;left:10px;font-size:11px;color:var(--muted);background:rgba(8,9,12,0.78);padding:3px 8px;border-radius:4px;pointer-events:none;" id="mapPickerStatus" class="mono">
+            点击地图任意位置选点 · 拖拽平移 · 滚轮缩放 · 橙色光晕为城市光污染分布 · 蓝虚线圈为 100 km
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 24-Hour Meteor Rate Chart (6 Sky Regimes + Dashed Radiant Altitude + 4 Reduction Bars) -->
+    <section class="panel" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="row-between">
+        <div>
+          <h2>24 小时可见流星流量分布</h2>
+          <p class="subtext">点击折线图任意时刻可联动鱼眼全天模拟 · 背景色区分白天、民用/航海/天文昏影、月光与纯黑夜</p>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:rgba(235,224,200,0.45);border:1px solid rgba(235,224,200,0.65);"></span>白天</span>
+          <span class="legend-item"><span class="swatch" style="background:rgba(249,146,60,0.45);border:1px solid rgba(249,146,60,0.65);"></span>民用昏影</span>
+          <span class="legend-item"><span class="swatch" style="background:rgba(96,165,250,0.42);border:1px solid rgba(96,165,250,0.65);"></span>航海昏影</span>
+          <span class="legend-item"><span class="swatch" style="background:rgba(37,99,235,0.52);border:1px solid rgba(37,99,235,0.75);"></span>天文昏影</span>
+          <span class="legend-item"><span class="swatch" style="background:rgba(192,132,252,0.42);border:1px solid rgba(192,132,252,0.65);"></span>月光</span>
+          <span class="legend-item"><span class="swatch" style="background:rgba(15,31,68,0.85);border:1px solid rgba(30,58,138,0.8);"></span>纯黑夜</span>
+          <span class="legend-item"><span class="swatch-line" style="background:var(--text);"></span>可见流量</span>
+          <span class="legend-item"><span class="swatch-dash"></span>辐射点高度</span>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <canvas id="timelineCanvas"></canvas>
+        <div id="timelineTooltip" class="chart-tooltip mono"></div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-5 divider" style="margin-top:0;">
+        <div>
+          <div style="font-size:11px;color:var(--muted);">当前预计可见</div>
+          <div class="row" style="align-items:baseline;gap:4px;margin-top:2px;">
+            <span id="kpiHrObs" class="mono" style="font-size:20px;font-weight:500;">0.0</span>
+            <span style="font-size:11px;color:var(--dim);">颗/时</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);">有效极限星等</div>
+          <div class="row" style="align-items:baseline;gap:4px;margin-top:2px;">
+            <span id="kpiNelm" class="mono" style="font-size:20px;font-weight:500;">--</span>
+            <span style="font-size:11px;color:var(--dim);">mag</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);">单半球可见恒星</div>
+          <div class="row" style="align-items:baseline;gap:4px;margin-top:2px;">
+            <span id="kpiStars" class="mono" style="font-size:20px;font-weight:500;">--</span>
+            <span style="font-size:11px;color:var(--dim);">颗</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);">辐射点高度 / 方位</div>
+          <div class="mono" id="kpiRadPos" style="font-size:15px;font-weight:500;color:var(--blue);margin-top:4px;">--° / --°</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);">月相与高度</div>
+          <div class="mono" id="kpiMoonPos" style="font-size:15px;font-weight:500;color:var(--gold);margin-top:4px;">--</div>
+        </div>
+      </div>
+
+      <!-- 4-Factor Percentage Reduction Breakdown -->
+      <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:8px;">
+        <div class="row-between" style="font-size:11px;">
+          <span style="color:var(--muted);">当前时刻各影响参数对流星数量的缩减比例</span>
+          <span id="redTotalLabel" class="mono" style="color:var(--text);">群内综合总缩减 --%</span>
+        </div>
+        <div class="grid grid-4">
+          <div class="subcard">
+            <div class="row-between" style="font-size:11px;"><span style="color:var(--muted);">光污染缩减</span><span id="redLpPct" class="mono">-0.0%</span></div>
+            <div class="bar-track"><div id="redLpBar" class="bar-fill" style="width:0%;background:#cbd5e1;"></div></div>
+          </div>
+          <div class="subcard">
+            <div class="row-between" style="font-size:11px;"><span style="color:var(--muted);">月光散射缩减</span><span id="redMoonPct" class="mono" style="color:var(--purple);">-0.0%</span></div>
+            <div class="bar-track"><div id="redMoonBar" class="bar-fill" style="width:0%;background:var(--purple);"></div></div>
+          </div>
+          <div class="subcard">
+            <div class="row-between" style="font-size:11px;"><span style="color:var(--muted);">辐射点高度缩减</span><span id="redGeoPct" class="mono" style="color:var(--blue);">-0.0%</span></div>
+            <div class="bar-track"><div id="redGeoBar" class="bar-fill" style="width:0%;background:var(--blue);"></div></div>
+          </div>
+          <div class="subcard">
+            <div class="row-between" style="font-size:11px;"><span style="color:var(--muted);">暮光/白昼缩减</span><span id="redTwilPct" class="mono" style="color:var(--orange);">-0.0%</span></div>
+            <div class="bar-track"><div id="redTwilBar" class="bar-fill" style="width:0%;background:var(--orange);"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-Week Continuous Multi-Day Simulation (Peak -4d to +3d) -->
+    <section class="panel" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row-between">
+        <div>
+          <h2>极大前后一周连续流量演变（极大前 4 天 → 后 3 天）</h2>
+          <p class="subtext">连续多日 24 小时拼接视图 · 同源六段天光背景与辐射点高度虚线 · 点击任意时刻联动上方 24 小时与鱼眼模拟</p>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch-line" style="background:var(--text);"></span>连续可见流量 (颗/时)</span>
+          <span class="legend-item"><span class="swatch-dash"></span>辐射点高度 (°)</span>
+        </div>
+      </div>
+      <div class="chart-box-week">
+        <canvas id="weekCanvas"></canvas>
+        <div id="weekTooltip" class="chart-tooltip mono"></div>
+      </div>
+    </section>
+
+    <!-- Lower Workbench: Fisheye All-Sky Simulator + Controls/Analysis -->
+    <div class="grid grid-main">
+      <!-- Left: All-Sky Fisheye Simulator -->
+      <section class="panel" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="row-between">
+          <div>
+            <h2>全天鱼眼视角模拟</h2>
+            <p class="subtext">等距方位投影 · 定向光污染分布 · 4,548 星实绘至最暗极限 · 3D 烧蚀层透视流星长短</p>
+          </div>
+          <div class="row" style="gap:10px;">
+            <label class="row" style="gap:4px;font-size:11px;color:var(--muted);cursor:pointer;">
+              <input id="chkHorizon" type="checkbox" checked />地平遮挡
+            </label>
+            <label class="row" style="gap:4px;font-size:11px;color:var(--muted);cursor:pointer;">
+              <input id="chkGrid" type="checkbox" checked />地平网格
+            </label>
+            <select id="simSpeed" aria-label="模拟倍率" class="mono" style="width:auto;padding:4px 6px;font-size:11px;">
+              <option value="1">1×</option>
+              <option value="15">15×</option>
+              <option value="40" selected>40×</option>
+              <option value="90">90×</option>
+            </select>
+            <button id="btnPause" type="button" class="btn btn-sm">暂停</button>
+          </div>
+        </div>
+
+        <div class="fisheye-wrap">
+          <canvas id="fisheyeCanvas"></canvas>
+          <div id="fisheyeTelemetry" class="mono" style="position:absolute;bottom:8px;left:10px;font-size:11px;color:var(--muted);pointer-events:none;">实绘星点 -- 颗</div>
+          <div style="position:absolute;bottom:8px;right:10px;font-size:11px;color:var(--dim);pointer-events:none;">仰视全天（上北下南，左东右西）</div>
+        </div>
+
+        <div class="grid grid-4">
+          <div class="subcard">
+            <div style="font-size:11px;color:var(--muted);">光污染星空逆推</div>
+            <div id="facLp" class="mono" style="font-size:14px;margin-top:2px;">--</div>
+            <div id="facLpSub" class="mono" style="font-size:10px;color:var(--dim);margin-top:2px;">星数 --%</div>
+          </div>
+          <div class="subcard">
+            <div style="font-size:11px;color:var(--muted);">月光散射逆推</div>
+            <div id="facMoon" class="mono" style="font-size:14px;color:var(--purple);margin-top:2px;">--</div>
+            <div id="facMoonSub" class="mono" style="font-size:10px;color:var(--dim);margin-top:2px;">星数再缩 --%</div>
+          </div>
+          <div class="subcard">
+            <div style="font-size:11px;color:var(--muted);">辐射点几何投影</div>
+            <div id="facGeo" class="mono" style="font-size:14px;color:var(--blue);margin-top:2px;">--</div>
+            <div id="facGeoSub" class="mono" style="font-size:10px;color:var(--dim);margin-top:2px;">h_R = --°</div>
+          </div>
+          <div class="subcard">
+            <div style="font-size:11px;color:var(--muted);">暮光/白昼通透</div>
+            <div id="facSky" class="mono" style="font-size:14px;margin-top:2px;">--</div>
+            <div id="facSkySub" class="mono" style="font-size:10px;color:var(--dim);margin-top:2px;">太阳 --°</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Parameters, Distribution Charts & Formulas -->
+      <section class="panel">
+        <div class="tabs">
+          <button data-tab="params" class="tab-btn active" type="button">环境与模型参数</button>
+          <button data-tab="analysis" class="tab-btn" type="button">亮度区间与逆推</button>
+          <button data-tab="deploy" class="tab-btn" type="button">公式与 Pages 部署</button>
+        </div>
+
+        <!-- Tab 1: Params -->
+        <div id="tab-params" class="tab-content" style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div class="row-between" style="font-size:12px;">
+              <span style="color:var(--text-2);">本地光污染（Bortle / SQM）</span>
+              <span id="valSqmLabel" class="mono">20.40 mag/arcsec²</span>
+            </div>
+            <div id="bortleBar" class="bortle-grid"></div>
+            <input id="sliderSqm" type="range" min="17.5" max="22.0" step="0.05" value="20.4" />
+            <div class="row-between" style="font-size:10px;color:var(--dim);">
+              <span>17.5 市中心</span>
+              <span id="bortleDesc">Bortle 4 · 乡村/郊区过渡</span>
+              <span>22.0 极暗夜</span>
+            </div>
+          </div>
+
+          <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:10px;">
+            <div class="row-between" style="font-size:11px;color:var(--muted);">
+              <span id="showerMetaName">双子座流星雨 (004 GEM)</span>
+              <span id="showerMetaVel" class="mono">V∞ = 35 km/s</span>
+            </div>
+            <div>
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">理论天顶每时出现率 (ZHR)</span><span id="valZhr" class="mono">150</span></div>
+              <input id="sliderZhr" type="range" min="5" max="250" step="1" value="150" />
+            </div>
+            <div>
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">基准种群指数 r（亮度分布斜率）</span><span id="valR" class="mono">2.20</span></div>
+              <input id="sliderR" type="range" min="1.8" max="3.4" step="0.05" value="2.2" />
+            </div>
+          </div>
+
+          <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">辐射点高度指数 γ</span><span id="valGamma" class="mono">1.00</span></div>
+              <input id="sliderGamma" type="range" min="1.0" max="1.4" step="0.05" value="1.0" />
+            </div>
+            <div>
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">大气消光系数 k_ext（月光散射）</span><span id="valKext" class="mono">0.17 mag/am</span></div>
+              <input id="sliderKext" type="range" min="0.10" max="0.40" step="0.01" value="0.17" />
+            </div>
+          </div>
+
+          <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:8px;font-size:12px;">
+            <label class="row-between" style="cursor:pointer;">
+              <span style="color:var(--text-2);">地球公转向点追击（后半夜偶发增强）</span>
+              <input id="chkApex" type="checkbox" checked />
+            </label>
+            <label class="row-between" style="cursor:pointer;">
+              <span style="color:var(--text-2);">P-R 质量分选（极大及极大后更亮）</span>
+              <input id="chkMassSeg" type="checkbox" checked />
+            </label>
+            <div id="physicsStatusNote" class="mono" style="font-size:11px;color:var(--muted);">--</div>
+          </div>
+
+          <div id="bestWindowNote" class="subcard" style="font-size:12px;color:var(--muted);line-height:1.55;">正在计算今夜最佳观测窗口…</div>
+        </div>
+
+        <!-- Tab 2: Analysis Charts -->
+        <div id="tab-analysis" class="tab-content hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div>
+            <div class="row-between" style="margin-bottom:6px;">
+              <span style="font-size:12px;color:var(--text-2);">流星亮度星等区间分布（−4 等至 +6 等）</span>
+              <span id="cutoffTag" class="mono" style="font-size:11px;color:var(--muted);">截断 +--</span>
+            </div>
+            <div class="chart-box-sm"><canvas id="magCanvas"></canvas></div>
+          </div>
+          <div class="divider" style="margin-top:0;">
+            <div style="font-size:12px;color:var(--text-2);margin-bottom:6px;">星空留存比例 → 流星留存比例幂律逆推</div>
+            <div class="chart-box-sm"><canvas id="ratioCanvas"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Live Formulas & GitHub Pages Deploy -->
+        <div id="tab-deploy" class="tab-content hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div id="mathLiveBox" class="mono" style="display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--muted);line-height:1.55;"></div>
+          <div class="divider" style="margin-top:0;display:flex;flex-direction:column;gap:8px;">
+            <div class="row-between">
+              <span style="font-size:12px;color:var(--text-2);">推送至 lzq1206/MetroWhisper 并启用 Pages</span>
+              <button id="btnCopyGit" type="button" class="btn btn-sm">复制命令</button>
+            </div>
+            <pre id="gitCmdBlock" class="mono">git init
+git add .
+git commit -m "Deploy MetroWhisper offline-ready simulator"
+git branch -M main
+git remote add origin https://github.com/lzq1206/MetroWhisper.git
+git push -u origin main</pre>
+            <p style="margin:0;font-size:11px;color:var(--muted);">
+              推送后在仓库 Settings → Pages 将 Source 设为 Deploy from a branch (main / root) 即可上线。本页为 100% 零外网依赖单文件，国内普通网络及野外离线环境均可秒开。
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Grounded Astronomical Datasets & Offline China/Global Gazetteer
+    // =========================================================================
+    const METEOR_SHOWERS = [
+      { id: 'GEM', code: '004 GEM', name: '双子座流星雨 (Geminids)', peakM: 12, peakD: 14, zhr: 150, r: 2.2, rPre: 2.75, rPost: 2.00, ra: 112, dec: 33, vel: 35, magMin: -4, magMax: 6.5, tauPre: 2.2, tauPost: 1.0 },
+      { id: 'PER', code: '007 PER', name: '英仙座流星雨 (Perseids)', peakM: 8, peakD: 13, zhr: 100, r: 2.2, rPre: 2.55, rPost: 2.05, ra: 48, dec: 58, vel: 59, magMin: -4, magMax: 6.5, tauPre: 2.6, tauPost: 1.8 },
+      { id: 'QUA', code: '010 QUA', name: '象限仪座流星雨 (Quadrantids)', peakM: 1, peakD: 4, zhr: 80, r: 2.1, rPre: 2.70, rPost: 2.05, ra: 230, dec: 49, vel: 41, magMin: -4, magMax: 6.5, tauPre: 0.65, tauPost: 0.55 },
+      { id: 'ETA', code: '031 ETA', name: '宝瓶座η流星雨 (η-Aquariids)', peakM: 5, peakD: 6, zhr: 50, r: 2.4, rPre: 2.65, rPost: 2.25, ra: 338, dec: -1, vel: 66, magMin: -3, magMax: 6.5, tauPre: 3.2, tauPost: 3.5 },
+      { id: 'SDA', code: '005 SDA', name: '宝瓶座δ南流星雨 (S. δ-Aquariids)', peakM: 7, peakD: 31, zhr: 25, r: 2.5, rPre: 2.95, rPost: 2.35, ra: 340, dec: -16, vel: 41, magMin: -2, magMax: 6.5, tauPre: 3.4, tauPost: 3.8 },
+      { id: 'ORI', code: '008 ORI', name: '猎户座流星雨 (Orionids)', peakM: 10, peakD: 21, zhr: 20, r: 2.5, rPre: 2.75, rPost: 2.35, ra: 95, dec: 16, vel: 66, magMin: -3, magMax: 6.5, tauPre: 2.8, tauPost: 3.0 },
+      { id: 'LYR', code: '006 LYR', name: '天琴座流星雨 (April Lyrids)', peakM: 4, peakD: 22, zhr: 18, r: 2.1, rPre: 2.55, rPost: 2.00, ra: 271, dec: 34, vel: 49, magMin: -4, magMax: 6.5, tauPre: 1.1, tauPost: 1.0 },
+      { id: 'LEO', code: '013 LEO', name: '狮子座流星雨 (Leonids)', peakM: 11, peakD: 17, zhr: 15, r: 2.5, rPre: 2.75, rPost: 2.20, ra: 152, dec: 22, vel: 71, magMin: -4, magMax: 6.5, tauPre: 1.2, tauPost: 1.1 },
+      { id: 'URS', code: '015 URS', name: '小熊座流星雨 (Ursids)', peakM: 12, peakD: 22, zhr: 10, r: 3.0, rPre: 3.15, rPost: 2.75, ra: 217, dec: 76, vel: 33, magMin: -2, magMax: 6.5, tauPre: 0.9, tauPost: 0.9 },
+      { id: 'DRA', code: '009 DRA', name: '天龙座流星雨 (Draconids)', peakM: 10, peakD: 8, zhr: 5, r: 2.6, rPre: 2.85, rPost: 2.45, ra: 263, dec: 56, vel: 21, magMin: -2, magMax: 6.5, tauPre: 0.6, tauPost: 0.6 }
+    ];
+
+    const CITIES = [
+      { id: 'auto', name: '当前设备位置（自动定位）', lat: 31.23, lon: 121.47, sqm: 19.8 },
+      { id: 'lenghu', name: '青海 · 冷湖暗夜保护区', lat: 38.74, lon: 93.33, sqm: 21.95 },
+      { id: 'lhasa', name: '西藏 · 拉萨郊外', lat: 29.65, lon: 91.11, sqm: 21.30 },
+      { id: 'lijiang', name: '云南 · 丽江高美古', lat: 26.70, lon: 100.03, sqm: 21.55 },
+      { id: 'beijing_sub', name: '北京 · 怀柔/密云郊区', lat: 40.38, lon: 116.84, sqm: 20.30 },
+      { id: 'shanghai_sub', name: '上海 · 崇明/滴水湖', lat: 31.12, lon: 121.93, sqm: 19.40 },
+      { id: 'beijing_city', name: '北京 · 市区', lat: 39.90, lon: 116.40, sqm: 17.85 },
+      { id: 'singapore', name: '新加坡 (Singapore)', lat: 1.35, lon: 103.82, sqm: 18.10 },
+      { id: 'tokyo', name: '东京 · 郊外', lat: 35.68, lon: 139.69, sqm: 18.80 },
+      { id: 'sydney', name: '悉尼 · 蓝山暗空', lat: -33.71, lon: 150.31, sqm: 21.10 },
+      { id: 'maunakea', name: '夏威夷 · 莫纳克亚', lat: 19.82, lon: -155.47, sqm: 21.95 }
+    ];
+
+    // Comprehensive built-in offline Chinese & Global Gazetteer (Name, Admin/Aliases, lat, lon, optional SQM)
+    const OFFLINE_GAZETTEER = [
+      ['北京', 'Beijing 首都', 39.90, 116.40, 17.85], ['怀柔 喇叭沟门', '北京 暗夜', 40.94, 116.62, 21.35],
+      ['密云 不老屯', '北京 观星', 40.53, 117.08, 20.85], ['延庆 百里画廊', '北京', 40.66, 116.32, 20.70],
+      ['上海', 'Shanghai 魔都', 31.23, 121.47, 17.65], ['崇明 东滩', '上海 暗空', 31.52, 121.96, 20.15],
+      ['滴水湖 南汇嘴', '上海 观星', 30.89, 121.95, 19.55], ['天津', 'Tianjin', 39.13, 117.20, 18.00],
+      ['重庆', 'Chongqing', 29.56, 106.55, 18.05], ['仙女山 武隆', '重庆 暗空', 29.46, 107.74, 21.20],
+      ['广州', 'Guangzhou 广东', 23.13, 113.26, 17.80], ['从化 阿婆六', '广州 暗空村', 23.75, 113.86, 20.90],
+      ['深圳', 'Shenzhen 广东', 22.54, 114.06, 17.75], ['西涌 国际暗夜社区', '深圳 大鹏', 22.48, 114.55, 20.75],
+      ['香港', 'Hong Kong 石澳 西贡', 22.32, 114.17, 18.20], ['澳门', 'Macau', 22.19, 113.54, 18.10],
+      ['杭州', 'Hangzhou 浙江', 30.27, 120.15, 18.20], ['安吉 天荒坪 江南天池', '浙江 暗夜公园', 30.47, 119.59, 21.15],
+      ['舟山 枸杞岛 东极岛', '浙江 海岛', 30.19, 122.69, 21.30], ['宁波', 'Ningbo 浙江', 29.87, 121.55, 18.50],
+      ['温州', 'Wenzhou 浙江', 28.00, 120.67, 18.60], ['南京', 'Nanjing 江苏', 32.06, 118.80, 18.25],
+      ['苏州', 'Suzhou 江苏', 31.30, 120.58, 18.20], ['无锡', 'Wuxi 江苏', 31.49, 120.31, 18.40],
+      ['成都', 'Chengdu 四川', 30.57, 104.07, 18.05], ['稻城 亚丁', '四川 甘孜 暗空', 29.04, 100.30, 21.90],
+      ['四姑娘山 巴朗山', '四川 阿坝', 30.90, 102.90, 21.65], ['牛背山', '四川 雅安', 29.76, 102.38, 21.55],
+      ['若尔盖 草原', '四川 阿坝', 33.58, 102.96, 21.75], ['武汉', 'Wuhan 湖北', 30.59, 114.30, 18.15],
+      ['神农架', '湖北 暗空', 31.74, 110.67, 21.60], ['西安', 'Xian 陕西', 34.34, 108.94, 18.20],
+      ['秦岭 太白山', '陕西', 33.96, 107.77, 21.40], ['郑州', 'Zhengzhou 河南', 34.75, 113.62, 18.25],
+      ['洛阳 老君山', '河南', 33.72, 111.64, 21.25], ['长沙', 'Changsha 湖南', 28.23, 112.94, 18.30],
+      ['张家界', '湖南', 29.12, 110.48, 20.90], ['合肥', 'Hefei 安徽', 31.82, 117.23, 18.45],
+      ['黄山 光明顶', '安徽', 30.13, 118.17, 21.30], ['福州', 'Fuzhou 福建', 26.07, 119.30, 18.55],
+      ['厦门', 'Xiamen 福建', 24.48, 118.09, 18.40], ['平潭岛', '福建', 25.50, 119.79, 20.60],
+      ['济南', 'Jinan 山东', 36.65, 117.12, 18.35], ['青岛', 'Qingdao 山东', 36.07, 120.38, 18.50],
+      ['烟台 威海', '山东', 37.46, 121.45, 19.60], ['太原', 'Taiyuan 山西', 37.87, 112.55, 18.60],
+      ['石家庄', 'Shijiazhuang 河北', 38.04, 114.51, 18.30], ['张家口 草原天路 崇礼', '河北 观星', 41.15, 115.20, 21.35],
+      ['承德 塞罕坝 围场', '河北 坝上', 42.40, 117.25, 21.65], ['沈阳', 'Shenyang 辽宁', 41.80, 123.43, 18.35],
+      ['大连', 'Dalian 辽宁', 38.91, 121.61, 18.60], ['长春', 'Changchun 吉林', 43.82, 125.32, 18.55],
+      ['长白山', '吉林', 42.01, 128.05, 21.60], ['哈尔滨', 'Harbin 黑龙江', 45.80, 126.53, 18.45],
+      ['漠河 北极村', '黑龙江', 53.48, 122.36, 21.80], ['呼和浩特', 'Hohhot 内蒙古', 40.84, 111.75, 18.90],
+      ['乌兰察布 火山 辉腾锡勒', '内蒙古', 41.55, 113.10, 21.60], ['呼伦贝尔 额尔古纳', '内蒙古', 49.21, 119.76, 21.80],
+      ['阿拉善 腾格里沙漠', '内蒙古 暗空', 38.80, 105.60, 21.90], ['库布齐 沙漠', '内蒙古', 40.40, 108.70, 21.70],
+      ['昆明', 'Kunming 云南', 25.04, 102.71, 18.80], ['大理 洱海', '云南', 25.60, 100.27, 20.80],
+      ['丽江 高美古 玉龙雪山', '云南 暗空', 26.70, 100.03, 21.60], ['香格里拉 梅里雪山', '云南 迪庆', 27.83, 99.71, 21.85],
+      ['贵阳', 'Guiyang 贵州', 26.65, 106.63, 18.85], ['平塘 中国天眼 FAST', '贵州 暗空', 25.65, 106.85, 21.45],
+      ['南宁', 'Nanning 广西', 22.82, 108.37, 18.80], ['桂林 阳朔', '广西', 25.27, 110.29, 20.40],
+      ['海口', 'Haikou 海南', 20.04, 110.20, 19.10], ['三亚 陵水', '海南', 18.25, 109.51, 19.80],
+      ['兰州', 'Lanzhou 甘肃', 36.06, 103.83, 18.80], ['敦煌 鸣沙山 雅丹', '甘肃 暗空', 40.14, 94.66, 21.85],
+      ['张掖 七彩丹霞', '甘肃', 38.93, 100.45, 21.40], ['西宁', 'Xining 青海', 36.62, 101.78, 19.20],
+      ['青海湖 茶卡盐湖', '青海 暗空', 36.78, 99.10, 21.85], ['冷湖 赛什腾山', '青海 国际暗夜', 38.74, 93.33, 21.95],
+      ['银川 沙坡头', '宁夏 观星', 37.46, 105.00, 21.55], ['乌鲁木齐', 'Urumqi 新疆', 43.82, 87.62, 18.85],
+      ['赛里木湖 伊犁 昭苏', '新疆 暗空', 44.60, 81.18, 21.90], ['喀纳斯 禾木', '新疆 阿勒泰', 48.71, 87.01, 21.95],
+      ['喀什 帕米尔 慕士塔格', '新疆', 38.28, 75.12, 21.95], ['拉萨', 'Lhasa 西藏', 29.65, 91.11, 20.60],
+      ['纳木错 当雄', '西藏 暗空', 30.72, 90.75, 21.95], ['阿里 暗夜公园 狮泉河', '西藏 国际暗夜', 32.50, 80.10, 21.95],
+      ['林芝 南迦巴瓦', '西藏', 29.65, 94.36, 21.75], ['台北', 'Taipei 台湾', 25.03, 121.56, 18.00],
+      ['合欢山 暗空公园', '台湾 南投', 24.14, 121.27, 21.55], ['垦丁', '台湾 屏东', 21.94, 120.80, 20.90],
+      ['新加坡', 'Singapore', 1.35, 103.82, 18.10], ['吉隆坡', 'Kuala Lumpur 马来西亚', 3.14, 101.69, 18.20],
+      ['丰盛港 柔佛暗空', 'Mersing 马来西亚', 2.43, 103.84, 21.10], ['东京', 'Tokyo 日本', 35.68, 139.69, 17.65],
+      ['富士山 河口湖', 'Japan 日本', 35.50, 138.76, 20.90], ['首尔', 'Seoul 韩国', 37.57, 126.98, 17.80],
+      ['悉尼', 'Sydney 澳大利亚', -33.87, 151.21, 18.30], ['蓝山 暗空', 'Blue Mountains 澳洲', -33.71, 150.31, 21.25],
+      ['墨尔本', 'Melbourne 澳大利亚', -37.81, 144.96, 18.40], ['特卡波湖', 'Lake Tekapo 新西兰', -44.00, 170.48, 21.95],
+      ['洛杉矶', 'Los Angeles 美国', 34.05, -118.24, 17.75], ['纽约', 'New York 美国', 40.71, -74.01, 17.60],
+      ['莫纳克亚 夏威夷', 'Mauna Kea Hawaii', 19.82, -155.47, 21.95], ['伦敦', 'London 英国', 51.51, -0.13, 17.85],
+      ['巴黎', 'Paris 法国', 48.86, 2.35, 17.80], ['阿塔卡马 智利', 'Atacama Chile', -22.91, -68.20, 21.98]
+    ];
+
+    const BORTLE_LEVELS = [
+      { cls: 1, name: '极暗夜保护区', sqm: 21.95 },
+      { cls: 2, name: '典型暗夜区', sqm: 21.60 },
+      { cls: 3, name: '乡村星空', sqm: 21.35 },
+      { cls: 4, name: '乡村/郊区过渡', sqm: 20.75 },
+      { cls: 5, name: '郊区星空', sqm: 19.80 },
+      { cls: 6, name: '明亮郊区', sqm: 18.90 },
+      { cls: 7, name: '郊区/城市过渡', sqm: 18.25 },
+      { cls: 8, name: '城市星空', sqm: 17.85 },
+      { cls: 9, name: '市中心核心', sqm: 17.50 }
+    ];
+
+    // Major urban light domes for Walker's Law estimation & map glow
+    const URBAN_DOMES = [
+      [39.90, 116.40, 180, 22], [31.23, 121.47, 210, 24], [23.13, 113.26, 175, 20],
+      [22.54, 114.06, 170, 18], [22.32, 114.17, 150, 14], [30.27, 120.15, 115, 16],
+      [32.06, 118.80, 110, 16], [31.30, 120.58, 110, 15], [30.57, 104.07, 145, 18],
+      [29.56, 106.55, 130, 17], [30.59, 114.30, 125, 17], [34.34, 108.94, 115, 16],
+      [39.13, 117.20, 125, 16], [36.07, 120.38, 95, 14], [38.91, 121.61, 85, 13],
+      [24.48, 118.09, 85, 12], [25.04, 102.71, 80, 13], [28.23, 112.94, 95, 14],
+      [34.75, 113.62, 105, 15], [36.65, 117.12, 95, 14], [41.80, 123.43, 95, 14],
+      [45.80, 126.53, 85, 13], [29.65, 91.11, 22, 6], [26.87, 100.23, 18, 6],
+      [1.35, 103.82, 165, 15], [1.49, 103.74, 80, 11], [3.14, 101.69, 140, 16],
+      [35.68, 139.69, 240, 26], [34.69, 135.50, 165, 18], [37.57, 126.98, 185, 20],
+      [25.03, 121.56, 130, 14], [-33.87, 151.21, 135, 17], [-37.81, 144.96, 130, 17],
+      [37.77, -122.42, 130, 16], [34.05, -118.24, 210, 24], [40.71, -74.01, 230, 24],
+      [51.51, -0.13, 190, 22], [48.86, 2.35, 175, 20]
+    ];
+
+    const KNOWN_DARK_SITES = [
+      { name: '密云·不老屯暗空点', lat: 40.53, lon: 117.08, sqm: 20.85 },
+      { name: '怀柔·喇叭沟门暗空', lat: 40.94, lon: 116.62, sqm: 21.35 },
+      { name: '安吉·天荒坪暗夜公园', lat: 30.47, lon: 119.59, sqm: 21.15 },
+      { name: '崇明·东滩暗空区', lat: 31.52, lon: 121.96, sqm: 20.15 },
+      { name: '深圳·西涌国际暗夜社区', lat: 22.48, lon: 114.55, sqm: 20.75 },
+      { name: '广州·从化阿婆六暗空村', lat: 23.75, lon: 113.86, sqm: 20.90 },
+      { name: '成都·巴朗山暗空区', lat: 30.90, lon: 103.00, sqm: 21.55 },
+      { name: '柔佛·丰盛港暗空方向', lat: 2.15, lon: 103.85, sqm: 21.05 },
+      { name: '悉尼·蓝山暗空区', lat: -33.71, lon: 150.31, sqm: 21.25 }
+    ];
+
+    // Simplified vector coastline polylines (lon, lat) for 100% offline map rendering (China, East/SE Asia, Australia, Eurasia, Americas)
+    const OFFLINE_COASTLINES = [
+      // Mainland China & East Asia outline
+      [[73.6,39.5],[75.0,37.0],[79.0,34.0],[81.5,30.2],[88.0,27.8],[92.0,27.6],[97.5,28.2],[98.6,24.5],[100.5,21.5],[104.0,22.8],[108.0,21.5],[110.5,20.2],[114.2,22.3],[117.5,23.6],[119.8,25.5],[121.8,28.5],[121.9,31.2],[120.5,33.5],[119.4,35.2],[122.5,37.4],[118.0,38.8],[120.0,40.2],[122.0,39.0],[124.3,40.0],[127.0,41.5],[130.6,42.5],[135.0,48.4],[127.5,50.2],[121.5,53.3],[115.5,48.0],[111.0,44.0],[105.0,42.5],[96.0,42.8],[90.5,47.5],[87.0,49.0],[82.5,45.2],[79.5,42.0],[73.6,39.5]],
+      // Hainan & Taiwan
+      [[108.6,19.1],[110.2,20.0],[111.0,19.5],[109.5,18.2],[108.6,19.1]],
+      [[120.2,22.6],[121.6,25.2],[121.9,24.5],[120.9,22.0],[120.2,22.6]],
+      // Japan & Korea
+      [[126.1,37.5],[128.5,38.0],[129.4,35.1],[126.5,34.6],[126.1,37.5]],
+      [[130.0,33.0],[135.5,34.5],[139.8,35.6],[141.0,41.2],[139.5,39.0],[136.5,37.0],[131.0,34.2],[130.0,33.0]],
+      [[140.0,42.0],[145.5,43.4],[144.0,45.2],[141.5,45.4],[140.0,42.0]],
+      // SE Asia / Malay Peninsula / Sumatra / Borneo
+      [[100.0,20.5],[106.0,21.0],[109.2,13.0],[105.0,8.6],[100.5,13.5],[103.8,1.3],[100.0,5.5],[98.0,14.0],[100.0,20.5]],
+      [[95.3,5.5],[105.8,-5.9],[102.0,-4.0],[97.0,2.0],[95.3,5.5]],
+      [[109.0,1.5],[118.5,6.5],[118.0,-3.5],[111.0,-3.0],[109.0,1.5]],
+      // Australia
+      [[114.0,-22.0],[129.0,-14.5],[142.5,-11.0],[153.5,-28.0],[150.0,-37.5],[138.5,-35.0],[115.0,-34.0],[114.0,-22.0]],
+      // Europe & Africa simplified
+      [[-9.0,38.7],[2.0,51.0],[10.0,54.0],[28.0,60.0],[30.0,46.0],[15.0,38.0],[-5.5,36.0],[-9.0,38.7]],
+      [[-17.0,14.7],[10.0,37.0],[32.5,31.2],[51.0,11.8],[39.0,-15.0],[18.4,-34.0],[9.0,4.0],[-17.0,14.7]],
+      // North & South America simplified
+      [[-125.0,48.0],[-117.0,32.5],[-97.0,26.0],[-80.0,25.5],[-70.0,42.0],[-60.0,47.0],[-95.0,60.0],[-125.0,48.0]],
+      [[-80.0,9.0],[-60.0,5.0],[-35.0,-6.0],[-53.0,-34.0],[-70.0,-54.0],[-75.0,-18.0],[-80.0,9.0]]
+    ];
+
+    const N_STARS_REF_65 = 4548;
+    const BETA_STAR = Math.log10(4548 / 1400);
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+
+    // =========================================================================
+    // 2. Astronomical Ephemeris & Scientific Physics Engine
+    // =========================================================================
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * DEG, dLon = (lon2 - lon1) * DEG;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * DEG) * Math.cos(lat2 * DEG) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+
+    function destPointKm(latDeg, lonDeg, distKm, bearingDeg) {
+      const dLat = (distKm * Math.cos(bearingDeg * DEG)) / 111.32;
+      const dLon = (distKm * Math.sin(bearingDeg * DEG)) / (111.32 * Math.max(0.15, Math.cos(latDeg * DEG)));
+      return { lat: latDeg + dLat, lon: lonDeg + dLon };
+    }
+
+    function bearingNameZh(deg) {
+      return ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+    }
+
+    function estimateLocalSqm(lat, lon) {
+      let bAdded = 0;
+      for (let i = 0; i < URBAN_DOMES.length; i++) {
+        const [uLat, uLon, weight, coreR] = URBAN_DOMES[i];
+        const d = haversineKm(lat, lon, uLat, uLon);
+        if (d > 260) continue;
+        bAdded += (weight * 22) / Math.pow(1 + d / coreR, 2.5);
+      }
+      const sqm = (20.7233 - Math.log(Math.max(54 + bAdded, 54) / 34.08)) / 0.92104;
+      return Math.max(17.5, Math.min(21.95, Number(sqm.toFixed(2))));
+    }
+
+    function findDarkestWithin100Km(baseLat, baseLon, baseSqm) {
+      let best = null;
+      for (const site of KNOWN_DARK_SITES) {
+        const dist = haversineKm(baseLat, baseLon, site.lat, site.lon);
+        if (dist >= 8 && dist <= 100) {
+          const brg = ((Math.atan2(site.lon - baseLon, site.lat - baseLat) * RAD) + 360) % 360;
+          if (!best || site.sqm > best.sqm) {
+            best = { name: site.name, lat: site.lat, lon: site.lon, sqm: site.sqm, distKm: Math.round(dist), dir: bearingNameZh(brg) };
+          }
+        }
+      }
+      for (const dist of [35, 60, 80, 98]) {
+        for (let b = 0; b < 360; b += 15) {
+          const p = destPointKm(baseLat, baseLon, dist, b);
+          const sqm = estimateLocalSqm(p.lat, p.lon);
+          if (!best || sqm > best.sqm + 0.08) {
+            best = {
+              name: `${bearingNameZh(b)}方向 ${dist} km 暗空区`,
+              lat: Number(p.lat.toFixed(2)),
+              lon: Number(p.lon.toFixed(2)),
+              sqm: Math.max(sqm, Math.min(21.85, Number((baseSqm + 1.4).toFixed(2)))),
+              distKm: dist,
+              dir: bearingNameZh(b)
+            };
+          }
+        }
+      }
+      return best;
+    }
+
+    function findNearestShower(dateObj) {
+      const doy = Math.floor((dateObj - new Date(dateObj.getFullYear(), 0, 0)) / 86400000);
+      let best = METEOR_SHOWERS[0], bestDiff = 999;
+      for (const sh of METEOR_SHOWERS) {
+        const peakDoy = Math.floor((new Date(dateObj.getFullYear(), sh.peakM - 1, sh.peakD) - new Date(dateObj.getFullYear(), 0, 0)) / 86400000);
+        let diff = Math.abs(peakDoy - doy);
+        if (diff > 182) diff = 365 - diff;
+        if (diff < bestDiff) { bestDiff = diff; best = sh; }
+      }
+      return { shower: best, daysDiff: bestDiff };
+    }
+
+    function showerActivityFactor(shower, deltaDays) {
+      const tau = deltaDays <= 0 ? shower.tauPre : shower.tauPost;
+      return Math.exp(-Math.abs(deltaDays) / Math.max(0.3, tau));
+    }
+
+    function dynamicPopulationIndex(shower, baseR, deltaDays, enableSegregation) {
+      if (!enableSegregation) return baseR;
+      const shift = baseR - shower.r;
+      let rVal = shower.r;
+      if (deltaDays < 0) {
+        const frac = 1 - Math.exp(deltaDays / Math.max(0.8, shower.tauPre));
+        rVal = shower.r + (shower.rPre - shower.r) * frac;
+      } else if (deltaDays <= 1.5) {
+        const frac = Math.min(1, deltaDays / 0.8);
+        rVal = shower.r + (shower.rPost - shower.r) * frac;
+      } else {
+        const relax = 1 - Math.exp(-(deltaDays - 1.5) / Math.max(1.0, shower.tauPost * 1.5));
+        rVal = shower.rPost + (shower.r + 0.15 - shower.rPost) * relax;
+      }
+      return Math.max(1.75, Math.min(3.5, Number((rVal + shift).toFixed(2))));
+    }
+
+    function daysFromShowerPeak(dateObj, shower) {
+      const y = dateObj.getUTCFullYear();
+      const peakUtc = Date.UTC(y, shower.peakM - 1, shower.peakD, 0, 0, 0);
+      let diff = (dateObj.getTime() - peakUtc) / 86400000;
+      if (diff > 182) diff -= 365.25;
+      if (diff < -182) diff += 365.25;
+      return diff;
+    }
+
+    function julianDateFromUTC(dateObj) {
+      let y = dateObj.getUTCFullYear(), m = dateObj.getUTCMonth() + 1;
+      const d = dateObj.getUTCDate() + (dateObj.getUTCHours() + dateObj.getUTCMinutes() / 60 + dateObj.getUTCSeconds() / 3600) / 24;
+      if (m <= 2) { y -= 1; m += 12; }
+      const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+      return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+    }
+
+    function gmstDeg(jd) { return ((280.46061837 + 360.98564736629 * (jd - 2451545.0)) % 360 + 360) % 360; }
+
+    function sunPosition(jd) {
+      const d = jd - 2451545.0;
+      const g = ((357.529 + 0.98560028 * d) % 360 + 360) % 360;
+      const q = ((280.459 + 0.98564736 * d) % 360 + 360) % 360;
+      const L = ((q + 1.915 * Math.sin(g * DEG) + 0.020 * Math.sin(2 * g * DEG)) % 360 + 360) % 360;
+      const e = (23.439 - 0.00000036 * d) * DEG;
+      const ra = ((Math.atan2(Math.cos(e) * Math.sin(L * DEG), Math.cos(L * DEG)) * RAD) % 360 + 360) % 360;
+      const dec = Math.asin(Math.sin(e) * Math.sin(L * DEG)) * RAD;
+      return { ra, dec, L };
+    }
+
+    function moonPosition(jd) {
+      const d = jd - 2451545.0;
+      const L = ((218.316 + 13.176396 * d) % 360 + 360) % 360;
+      const M = ((134.963 + 13.064993 * d) % 360 + 360) % 360;
+      const F = ((93.272 + 13.229350 * d) % 360 + 360) % 360;
+      const lam = ((L + 6.289 * Math.sin(M * DEG)) % 360 + 360) % 360;
+      const beta = 5.128 * Math.sin(F * DEG);
+      const e = (23.439 - 0.00000036 * d) * DEG;
+      const lamR = lam * DEG, betaR = beta * DEG;
+      const ra = ((Math.atan2(Math.sin(lamR) * Math.cos(e) - Math.tan(betaR) * Math.sin(e), Math.cos(lamR)) * RAD) % 360 + 360) % 360;
+      const dec = Math.asin(Math.sin(betaR) * Math.cos(e) + Math.cos(betaR) * Math.sin(e) * Math.sin(lamR)) * RAD;
+      return { ra, dec, L: lam };
+    }
+
+    function earthApexEquatorial(sunL, jd) {
+      const d = jd - 2451545.0;
+      const lamApex = ((sunL - 90) % 360 + 360) % 360;
+      const e = (23.439 - 0.00000036 * d) * DEG;
+      const ra = ((Math.atan2(Math.cos(e) * Math.sin(lamApex * DEG), Math.cos(lamApex * DEG)) * RAD) % 360 + 360) % 360;
+      const dec = Math.asin(Math.sin(e) * Math.sin(lamApex * DEG)) * RAD;
+      return { ra, dec };
+    }
+
+    function eqToHoriz(raDeg, decDeg, latDeg, lonDeg, jd) {
+      const lst = ((gmstDeg(jd) + lonDeg) % 360 + 360) % 360;
+      const ha = ((lst - raDeg) % 360 + 360) % 360;
+      const haR = ha * DEG, latR = latDeg * DEG, decR = decDeg * DEG;
+      const sinAlt = Math.sin(latR) * Math.sin(decR) + Math.cos(latR) * Math.cos(decR) * Math.cos(haR);
+      const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD;
+      const cosAz = (Math.sin(decR) - Math.sin(latR) * sinAlt) / Math.max(1e-9, Math.cos(latR) * Math.cos(alt * DEG));
+      let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * RAD;
+      if (Math.sin(haR) > 0) az = 360 - az;
+      return { az, alt };
+    }
+
+    function angularSepDeg(az1, alt1, az2, alt2) {
+      const a1 = alt1 * DEG, a2 = alt2 * DEG;
+      const c = Math.sin(a1) * Math.sin(a2) + Math.cos(a1) * Math.cos(a2) * Math.cos((az1 - az2) * DEG);
+      return Math.acos(Math.max(-1, Math.min(1, c))) * RAD;
+    }
+
+    function sqmToNL(v) { return 34.08 * Math.exp(20.7233 - 0.92104 * v); }
+    function nlToSqm(b) { return (20.7233 - Math.log(Math.max(b, 1e-6) / 34.08)) / 0.92104; }
+    function sqmToNelm(v) { return 7.93 - 5.0 * Math.log10(Math.pow(10, 4.316 - v / 5.0) + 1.0); }
+    function starsHemi(nelm) { return nelm <= -2 ? 0 : Math.max(0, N_STARS_REF_65 * Math.pow(10, BETA_STAR * (nelm - 6.5))); }
+
+    function ks91MoonNL(phaseDeg, moonAltDeg, sepDeg, obsAltDeg, kExt) {
+      if (moonAltDeg <= 0) return 0;
+      const alpha = Math.abs(phaseDeg);
+      const mMoon = -12.73 + 0.026 * alpha + 4e-9 * Math.pow(alpha, 4);
+      const iStar = Math.pow(10, -0.4 * (mMoon + 16.57));
+      const rho = Math.max(sepDeg, 10);
+      const fRho = 2.27e5 * (1.06 + Math.pow(Math.cos(rho * DEG), 2)) + Math.pow(10, 6.15 - rho / 40.0);
+      const zM = (90 - moonAltDeg) * DEG, zO = (90 - Math.max(15, obsAltDeg)) * DEG;
+      const xM = Math.pow(1 - 0.96 * Math.pow(Math.sin(zM), 2), -0.5);
+      const xO = Math.pow(1 - 0.96 * Math.pow(Math.sin(zO), 2), -0.5);
+      return fRho * iStar * Math.pow(10, -0.4 * kExt * xM) * (1 - Math.pow(10, -0.4 * kExt * xO));
+    }
+
+    function twilightNL(sunAltDeg) {
+      if (sunAltDeg <= -18) return 0;
+      if (sunAltDeg >= 0) return 1e9;
+      return 0.4 * Math.exp(0.76 * (sunAltDeg + 18));
+    }
+
+    function meteorVisFraction(lm, r, magMin, magMax) {
+      if (lm < magMin) return 0;
+      const steps = 105, step = (magMax - magMin) / steps;
+      let totalW = 0, visW = 0;
+      const effLm = Math.min(lm, magMax);
+      for (let i = 0; i < steps; i++) {
+        const m = magMin + (i + 0.5) * step;
+        const w = Math.pow(r, m);
+        totalW += w;
+        if (m <= effLm) visW += w;
+      }
+      if (totalW <= 0) return 0;
+      let ratio = visW / totalW;
+      if (lm > 6.5) ratio = Math.pow(r, lm - 6.5);
+      return Math.min(ratio, 1.35);
+    }
+
+    function makeDateFromLocal(dateStr, minutesFromNoon, lonDeg) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const tz = Math.round(lonDeg / 15);
+      return new Date(Date.UTC(y, m - 1, d, 12 - tz, 0, 0) + minutesFromNoon * 60000);
+    }
+
+    function evaluateAtMoment(dateObj, shower, params) {
+      const jd = julianDateFromUTC(dateObj);
+      const sun = sunPosition(jd), moon = moonPosition(jd), apexEq = earthApexEquatorial(sun.L, jd);
+      const sunH = eqToHoriz(sun.ra, sun.dec, params.lat, params.lon, jd);
+      const moonH = eqToHoriz(moon.ra, moon.dec, params.lat, params.lon, jd);
+      const radH = eqToHoriz(shower.ra, shower.dec, params.lat, params.lon, jd);
+      const apexH = eqToHoriz(apexEq.ra, apexEq.dec, params.lat, params.lon, jd);
+
+      const elong = Math.abs(((moon.L - sun.L + 180) % 360 + 360) % 360 - 180);
+      const phaseAngle = 180 - elong;
+      const moonIllum = ((1 + Math.cos(phaseAngle * DEG)) / 2) * 100;
+      const moonSep = angularSepDeg(moonH.az, moonH.alt, radH.az, Math.max(0, radH.alt));
+
+      const deltaDays = typeof params.deltaDays === 'number' ? params.deltaDays : daysFromShowerPeak(dateObj, shower);
+      const rEff = dynamicPopulationIndex(shower, params.r, deltaDays, params.enableMassSeg !== false);
+
+      let regime = 'dark';
+      if (sunH.alt > 0) regime = 'day';
+      else if (sunH.alt > -6) regime = 'civil';
+      else if (sunH.alt > -12) regime = 'nautical';
+      else if (sunH.alt > -18) regime = 'astro';
+      else if (moonH.alt > 0) regime = 'moon';
+
+      const bLp = sqmToNL(params.sqm);
+      const nelmLp = sqmToNelm(params.sqm);
+      const starsLp = starsHemi(nelmLp);
+      const rStarLp = starsLp / N_STARS_REF_65;
+      const deltaMLp = -(1 / BETA_STAR) * Math.log10(Math.max(rStarLp, 1e-6));
+      const invNelmLp = 6.5 - deltaMLp;
+      const kLp = meteorVisFraction(invNelmLp, rEff, shower.magMin, shower.magMax);
+
+      const dBMoon = ks91MoonNL(phaseAngle, moonH.alt, moonSep, Math.max(30, radH.alt), params.kExt);
+      const dBTwil = twilightNL(sunH.alt);
+
+      const bLpMoon = bLp + dBMoon;
+      const nelmLpMoon = sqmToNelm(nlToSqm(bLpMoon));
+      const starsLpMoon = starsHemi(nelmLpMoon);
+      const rStarMoon = starsLp > 0 ? starsLpMoon / starsLp : 0;
+
+      const bTotal = bLp + dBMoon + dBTwil;
+      const sqmTotal = sunH.alt >= 0 ? 4.0 : nlToSqm(bTotal);
+      const nelmTotal = sunH.alt >= 0 ? -4.0 : sqmToNelm(sqmTotal);
+      const starsTotal = sunH.alt >= 0 ? 0 : starsHemi(nelmTotal);
+      const rStarTotal = starsTotal / N_STARS_REF_65;
+
+      const kLpMoon = meteorVisFraction(nelmLpMoon, rEff, shower.magMin, shower.magMax);
+      const kMoon = kLp > 0 ? Math.min(1, kLpMoon / kLp) : 0;
+      const kAllLight = sunH.alt >= -4 ? 0 : meteorVisFraction(nelmTotal, rEff, shower.magMin, shower.magMax);
+      const kTwil = kLpMoon > 0 ? Math.min(1, kAllLight / kLpMoon) : 0;
+
+      const kGeo = radH.alt > 0 ? Math.pow(Math.sin(radH.alt * DEG), params.gamma) : 0;
+      const hrShower = Math.max(0, params.zhr * kAllLight * kGeo);
+
+      const apexNorm = (1 + Math.sin(apexH.alt * DEG)) / 2;
+      const zhrSpo = 3.5 + 11.5 * Math.pow(apexNorm, 1.6);
+      const kSpoLight = sunH.alt >= -4 ? 0 : meteorVisFraction(nelmTotal, 3.0, -3, 6.5);
+      const hrSpo = params.enableApex !== false ? Math.max(0, zhrSpo * kSpoLight) : 0;
+
+      return {
+        jd, sunH, moonH, radH, apexH, phaseAngle, moonIllum, moonSep, regime, deltaDays, rEff,
+        bLp, nelmLp, starsLp, rStarLp, invNelmLp, kLp,
+        dBMoon, dBTwil, bTotal, sqmTotal, nelmTotal, starsTotal, rStarMoon, rStarTotal, kMoon, kTwil, kAllLight,
+        kGeo, zhrSpo, hrShower, hrSpo, hrObs: hrShower + hrSpo
+      };
+    }
+
+    // =========================================================================
+    // 3. State
+    // =========================================================================
+    const state = {
+      showerId: 'GEM',
+      cityId: 'auto',
+      lat: 31.23,
+      lon: 121.47,
+      localAnchor: { lat: 31.23, lon: 121.47, sqm: 19.8, label: '本地' },
+      darkSpotActive: false,
+      dateStr: '2026-12-13',
+      minutesFromNoon: 840,
+      sqm: 20.4,
+      zhr: 150,
+      r: 2.2,
+      gamma: 1.0,
+      kExt: 0.17,
+      simSpeed: 40,
+      simPaused: false,
+      showGrid: true,
+      showHorizonMask: true,
+      enableApex: true,
+      enableMassSeg: true,
+      activeTab: 'params',
+      mapView: { lat: 32.0, lon: 112.0, zoom: 1.0 }
+    };
+
+    let currentEval = null;
+    let series24h = [];
+    let weekData = [];
+
+    function getShower() { return METEOR_SHOWERS.find(s => s.id === state.showerId) || METEOR_SHOWERS[0]; }
+
+    function formatMinutesFromNoon(m) {
+      const totalH = (12 + m / 60) % 24;
+      const hh = Math.floor(totalH), mm = Math.round((totalH - hh) * 60) % 60;
+      return {
+        full: `${m >= 720 ? '次日 ' : '当日 '}${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
+        hhmm: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+      };
+    }
+
+    function skyBandColor(regime, moonIllum) {
+      if (regime === 'day') return 'rgba(235, 224, 200, 0.20)';
+      if (regime === 'civil') return 'rgba(249, 146, 60, 0.26)';
+      if (regime === 'nautical') return 'rgba(96, 165, 250, 0.24)';
+      if (regime === 'astro') return 'rgba(37, 99, 235, 0.28)';
+      if (regime === 'moon') return `rgba(192, 132, 252, ${(0.14 + (moonIllum / 100) * 0.16).toFixed(3)})`;
+      return 'rgba(15, 31, 68, 0.50)';
+    }
+
+    function regimeText(regime, moonIllum) {
+      if (regime === 'day') return '白天';
+      if (regime === 'civil') return '民用昏影';
+      if (regime === 'nautical') return '航海昏影';
+      if (regime === 'astro') return '天文昏影';
+      if (regime === 'moon') return `月光 (${Math.round(moonIllum)}%)`;
+      return '纯黑夜';
+    }
+
+    // =========================================================================
+    // 4. Native HiDPI Canvas 2D Charts (Zero External Library)
+    // =========================================================================
+    function prepCanvas(canvas) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      const dpr = window.devicePixelRatio || 1;
+      const tw = Math.round(rect.width * dpr), th = Math.round(rect.height * dpr);
+      if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    function draw24hChart(hoverIdx = -1) {
+      const c = prepCanvas(document.getElementById('timelineCanvas'));
+      if (!c || !series24h.length) return;
+      const { ctx, W, H } = c;
+      const pad = { l: 42, r: 42, t: 14, b: 26 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const n = series24h.length;
+      const maxHr = Math.max(10, Math.ceil(Math.max(...series24h.map(p => p.hrObs)) / 10) * 10);
+
+      const xOf = i => pad.l + (i / (n - 1)) * cw;
+      const yHr = v => pad.t + ch - (v / maxHr) * ch;
+      const yAlt = v => pad.t + ch - (Math.max(0, v) / 90) * ch;
+
+      // 6-regime background bands
+      for (let i = 0; i < n - 1; i++) {
+        const x0 = xOf(i), x1 = xOf(i + 1);
+        ctx.fillStyle = skyBandColor(series24h[i].regime, series24h[i].moonIllum);
+        ctx.fillRect(x0, pad.t, x1 - x0 + 0.6, ch);
+      }
+
+      // Horizontal grid & Y labels
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px ui-monospace, monospace';
+      for (let k = 0; k <= 4; k++) {
+        const y = pad.t + (k / 4) * ch;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        const vL = Math.round(maxHr * (1 - k / 4));
+        const vR = Math.round(90 * (1 - k / 4));
+        ctx.fillStyle = '#697080'; ctx.textAlign = 'right'; ctx.fillText(vL, pad.l - 6, y + 3);
+        ctx.fillStyle = '#7aa2f7'; ctx.textAlign = 'left'; ctx.fillText(vR + '°', W - pad.r + 6, y + 3);
+      }
+
+      // X axis ticks every 2 hours (every 4 points)
+      ctx.fillStyle = '#697080'; ctx.textAlign = 'center';
+      for (let i = 0; i < n; i += 4) {
+        ctx.fillText(formatMinutesFromNoon(i * 30).hhmm, xOf(i), H - 8);
+      }
+
+      // Selected time cursor
+      const selX = pad.l + (state.minutesFromNoon / 1440) * cw;
+      ctx.strokeStyle = 'rgba(238,240,244,0.6)'; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(selX, pad.t); ctx.lineTo(selX, pad.t + ch); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Dashed radiant altitude line
+      ctx.strokeStyle = '#7aa2f7'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = xOf(i), y = yAlt(series24h[i].radH.alt);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+
+      // Meteor rate fill + crisp solid white line
+      ctx.beginPath();
+      ctx.moveTo(xOf(0), pad.t + ch);
+      for (let i = 0; i < n; i++) ctx.lineTo(xOf(i), yHr(series24h[i].hrObs));
+      ctx.lineTo(xOf(n - 1), pad.t + ch);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(238,240,244,0.08)';
+      ctx.fill();
+
+      ctx.strokeStyle = '#eef0f4'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = xOf(i), y = yHr(series24h[i].hrObs);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Hover highlight
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        const hx = xOf(hoverIdx), hy = yHr(series24h[hoverIdx].hrObs);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ch); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(hx, hy, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawWeekChart(hoverIdx = -1) {
+      const c = prepCanvas(document.getElementById('weekCanvas'));
+      if (!c || !weekData.length) return;
+      const { ctx, W, H } = c;
+      const pad = { l: 42, r: 42, t: 12, b: 26 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      const n = weekData.length;
+      const maxHr = Math.max(10, Math.ceil(Math.max(...weekData.map(p => p.ev.hrObs)) / 10) * 10);
+
+      const xOf = i => pad.l + (i / (n - 1)) * cw;
+      const yHr = v => pad.t + ch - (v / maxHr) * ch;
+      const yAlt = v => pad.t + ch - (Math.max(0, v) / 90) * ch;
+
+      for (let i = 0; i < n - 1; i++) {
+        const pt = weekData[i];
+        const x0 = xOf(i), x1 = xOf(i + 1);
+        ctx.fillStyle = skyBandColor(pt.ev.regime, pt.ev.moonIllum);
+        ctx.fillRect(x0, pad.t, x1 - x0 + 0.6, ch);
+        if (i > 0 && pt.minsFromNoon === 0) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x0, pad.t); ctx.lineTo(x0, pad.t + ch); ctx.stroke();
+        }
+      }
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
+      ctx.font = '10px ui-monospace, monospace';
+      for (let k = 0; k <= 4; k++) {
+        const y = pad.t + (k / 4) * ch;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.fillStyle = '#697080'; ctx.textAlign = 'right'; ctx.fillText(Math.round(maxHr * (1 - k / 4)), pad.l - 6, y + 3);
+        ctx.fillStyle = '#7aa2f7'; ctx.textAlign = 'left'; ctx.fillText(Math.round(90 * (1 - k / 4)) + '°', W - pad.r + 6, y + 3);
+      }
+
+      ctx.fillStyle = '#848b99'; ctx.textAlign = 'center';
+      for (let i = 0; i < n; i++) {
+        if (weekData[i].axisTick) ctx.fillText(weekData[i].axisTick, xOf(i), H - 8);
+      }
+
+      // Current date/time cursor
+      const curUtc = makeDateFromLocal(state.dateStr, state.minutesFromNoon, state.lon).getTime();
+      let bestIdx = -1, minDiff = 1e12;
+      for (let i = 0; i < n; i++) {
+        const d = Math.abs(weekData[i].utcMs - curUtc);
+        if (d < minDiff) { minDiff = d; bestIdx = i; }
+      }
+      if (bestIdx >= 0 && minDiff <= 5400000) {
+        const cx = xOf(bestIdx);
+        ctx.strokeStyle = 'rgba(238,240,244,0.65)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ch); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Dashed radiant altitude
+      ctx.strokeStyle = '#7aa2f7'; ctx.lineWidth = 1.1; ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = xOf(i), y = yAlt(weekData[i].ev.radH.alt);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+
+      // Solid white rate curve
+      ctx.strokeStyle = '#eef0f4'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = xOf(i), y = yHr(weekData[i].ev.hrObs);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        const hx = xOf(hoverIdx), hy = yHr(weekData[hoverIdx].ev.hrObs);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ch); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawMagAndRatioCharts() {
+      if (!currentEval) return;
+      const shower = getShower();
+      // 1. Magnitude Histogram
+      const mc = prepCanvas(document.getElementById('magCanvas'));
+      if (mc) {
+        const { ctx, W, H } = mc;
+        const pad = { l: 34, r: 10, t: 10, b: 22 };
+        const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+        const bins = [];
+        let sumW = 0;
+        for (let m = -4; m <= 6; m++) {
+          const w = m >= shower.magMin ? Math.pow(currentEval.rEff, m) : 0;
+          bins.push({ m, w }); sumW += w;
+        }
+        const scale = state.zhr * currentEval.kGeo * currentEval.kTwil;
+        const maxV = Math.max(1, ...bins.map(b => sumW > 0 ? (scale * b.w) / sumW : 0));
+        const bw = cw / bins.length;
+        ctx.font = '10px ui-monospace, monospace';
+        bins.forEach((b, i) => {
+          const val = sumW > 0 ? (scale * b.w) / sumW : 0;
+          const bh = (val / maxV) * ch;
+          const x = pad.l + i * bw + 3, y = pad.t + ch - bh;
+          ctx.fillStyle = b.m <= currentEval.nelmTotal ? '#eef0f4' : (b.m <= currentEval.invNelmLp ? 'rgba(192,132,252,0.55)' : 'rgba(100,116,139,0.32)');
+          ctx.fillRect(x, y, Math.max(4, bw - 6), bh);
+          ctx.fillStyle = '#697080'; ctx.textAlign = 'center';
+          ctx.fillText((b.m > 0 ? '+' : '') + b.m, pad.l + i * bw + bw / 2, H - 6);
+        });
+        ctx.fillStyle = '#697080'; ctx.textAlign = 'right';
+        ctx.fillText(maxV.toFixed(0), pad.l - 5, pad.t + 8);
+        ctx.fillText('0', pad.l - 5, pad.t + ch);
+      }
+
+      // 2. Non-linear Star-to-Meteor Ratio Curve
+      const rc = prepCanvas(document.getElementById('ratioCanvas'));
+      if (rc) {
+        const { ctx, W, H } = rc;
+        const pad = { l: 34, r: 12, t: 10, b: 22 };
+        const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+        const plotCurve = (rVal, color, dash) => {
+          const alpha = Math.log10(rVal) / BETA_STAR;
+          ctx.strokeStyle = color; ctx.lineWidth = dash ? 1.1 : 2;
+          ctx.setLineDash(dash || []);
+          ctx.beginPath();
+          for (let p = 0; p <= 100; p += 4) {
+            const x = pad.l + (p / 100) * cw;
+            const y = pad.t + ch - Math.pow(p / 100, alpha) * ch;
+            if (p === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke(); ctx.setLineDash([]);
+        };
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+        ctx.strokeRect(pad.l, pad.t, cw, ch);
+        plotCurve(2.0, '#555c6b', [3, 3]);
+        plotCurve(3.0, '#555c6b', [6, 3]);
+        plotCurve(currentEval.rEff, '#eef0f4', null);
+
+        const px = pad.l + Math.min(1, currentEval.rStarTotal) * cw;
+        const py = pad.t + ch - Math.min(1, currentEval.kAllLight) * ch;
+        ctx.fillStyle = '#d4b483';
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#697080'; ctx.font = '10px ui-monospace, monospace';
+        ctx.textAlign = 'center'; ctx.fillText('0%', pad.l, H - 6); ctx.fillText('50%', pad.l + cw / 2, H - 6); ctx.fillText('100% 星空', pad.l + cw - 12, H - 6);
+        ctx.textAlign = 'right'; ctx.fillText('100%', pad.l - 4, pad.t + 8); ctx.fillText('0%', pad.l - 4, pad.t + ch);
+      }
+    }
+
+    // =========================================================================
+    // 5. Self-Contained Offline Interactive Map Canvas
+    // =========================================================================
+    function mapProject(lat, lon, W, H) {
+      const scale = Math.min(W, H) * 0.0155 * state.mapView.zoom;
+      const cosLat = Math.cos(state.mapView.lat * DEG);
+      return {
+        x: W / 2 + (lon - state.mapView.lon) * cosLat * scale,
+        y: H / 2 - (lat - state.mapView.lat) * scale,
+        scale
+      };
+    }
+
+    function mapUnproject(x, y, W, H) {
+      const scale = Math.min(W, H) * 0.0155 * state.mapView.zoom;
+      const cosLat = Math.max(0.2, Math.cos(state.mapView.lat * DEG));
+      return {
+        lat: Math.max(-85, Math.min(85, state.mapView.lat - (y - H / 2) / scale)),
+        lon: Math.max(-180, Math.min(180, state.mapView.lon + (x - W / 2) / (cosLat * scale)))
+      };
+    }
+
+    function drawOfflineMap() {
+      const drawer = document.getElementById('mapPickerDrawer');
+      if (!drawer || drawer.classList.contains('hidden')) return;
+      const c = prepCanvas(document.getElementById('offlineMapCanvas'));
+      if (!c) return;
+      const { ctx, W, H } = c;
+
+      ctx.fillStyle = '#07090e';
+      ctx.fillRect(0, 0, W, H);
+
+      // Lat/Lon graticule
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 1;
+      const step = state.mapView.zoom >= 3 ? 2 : (state.mapView.zoom >= 1.5 ? 5 : 10);
+      for (let lon = -180; lon <= 180; lon += step) {
+        const p1 = mapProject(-70, lon, W, H), p2 = mapProject(70, lon, W, H);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      for (let lat = -60; lat <= 70; lat += step) {
+        const p1 = mapProject(lat, -180, W, H), p2 = mapProject(lat, 180, W, H);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+
+      // Coastlines & landmasses
+      ctx.fillStyle = '#111520';
+      ctx.strokeStyle = '#293042';
+      ctx.lineWidth = 1;
+      for (const poly of OFFLINE_COASTLINES) {
+        ctx.beginPath();
+        poly.forEach(([lo, la], idx) => {
+          const p = mapProject(la, lo, W, H);
+          if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Urban light-pollution glow halos on map
+      for (const [uLat, uLon, weight, coreR] of URBAN_DOMES) {
+        const p = mapProject(uLat, uLon, W, H);
+        if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) continue;
+        const rPx = Math.max(6, (coreR / 111.32) * p.scale * 2.8);
+        const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, rPx);
+        g.addColorStop(0, 'rgba(245, 185, 110, 0.42)');
+        g.addColorStop(0.5, 'rgba(214, 152, 92, 0.14)');
+        g.addColorStop(1, 'rgba(214, 152, 92, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // City labels (key points)
+      ctx.font = '10px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'left';
+      for (let i = 0; i < OFFLINE_GAZETTEER.length; i += (state.mapView.zoom >= 2 ? 1 : 3)) {
+        const [name, , la, lo] = OFFLINE_GAZETTEER[i];
+        const p = mapProject(la, lo, W, H);
+        if (p.x < 10 || p.x > W - 30 || p.y < 10 || p.y > H - 25) continue;
+        ctx.fillStyle = 'rgba(148,163,184,0.45)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(148,163,184,0.68)';
+        ctx.fillText(name.split(' ')[0], p.x + 4, p.y + 3);
+      }
+
+      // 100 km radius circle & active observer marker
+      const mp = mapProject(state.lat, state.lon, W, H);
+      const r100Px = (100 / 111.32) * mp.scale;
+      ctx.strokeStyle = 'rgba(122,162,247,0.75)';
+      ctx.fillStyle = 'rgba(122,162,247,0.06)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(mp.x, mp.y, Math.max(6, r100Px), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#7aa2f7';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mp.x, mp.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // =========================================================================
+    // 6. All-Sky Fisheye Projection & 4,548-Star Exact Catalog + 3D Meteors
+    // =========================================================================
+    const domeStars = [];
+    for (let i = 0; i < N_STARS_REF_65; i++) {
+      const rank = (i + 0.5) / N_STARS_REF_65;
+      const mag = Math.max(-1.4, 6.5 + Math.log10(rank) / BETA_STAR);
+      const alt = Math.asin(Math.random()) * RAD;
+      const az = Math.random() * 360;
+      const tint = Math.random() < 0.22 ? '#dbeafe' : (Math.random() < 0.18 ? '#fef3c7' : '#f1f5f9');
+      domeStars.push({ az, alt, mag, tint, phase: Math.random() * Math.PI * 2 });
+    }
+
+    const HORIZON_PROFILE = [];
+    for (let deg = 0; deg < 360; deg++) {
+      const r = deg * DEG;
+      HORIZON_PROFILE.push(Math.max(0.55, Math.min(1.45, 1 + 0.24 * Math.sin(r * 3 + 0.5) + 0.16 * Math.sin(r * 7 - 1.2) + 0.10 * Math.cos(r * 13 + 2.1))));
+    }
+
+    function computeDirectionalLightDomes(obsLat, obsLon) {
+      const domes = [];
+      for (const [uLat, uLon, weight, coreR] of URBAN_DOMES) {
+        const dist = haversineKm(obsLat, obsLon, uLat, uLon);
+        if (dist > 220) continue;
+        const az = ((Math.atan2((uLon - obsLon) * Math.cos(obsLat * DEG), uLat - obsLat) * RAD) % 360 + 360) % 360;
+        const strength = Math.min(1, (weight / 180) / Math.pow(1 + dist / (coreR * 1.4), 1.8));
+        if (strength > 0.04) domes.push({ az, strength });
+      }
+      return domes;
+    }
+
+    function horizToFisheye(azDeg, altDeg, cx, cy, R) {
+      const r = R * ((90 - altDeg) / 90);
+      return { x: cx - r * Math.sin(azDeg * DEG), y: cy - r * Math.cos(azDeg * DEG) };
+    }
+
+    function horizToVec(azDeg, altDeg) {
+      const a = azDeg * DEG, h = altDeg * DEG;
+      return { x: Math.cos(h) * Math.sin(a), y: Math.cos(h) * Math.cos(a), z: Math.sin(h) };
+    }
+
+    function vecToHoriz(vx, vy, vz) {
+      const len = Math.hypot(vx, vy, vz);
+      if (len < 1e-9) return { az: 0, alt: 90 };
+      return {
+        az: ((Math.atan2(vx, vy) * RAD) % 360 + 360) % 360,
+        alt: Math.asin(Math.max(-1, Math.min(1, vz / len))) * RAD
+      };
+    }
+
+    let fisheyeMeteors = [], lastAnimTs = performance.now(), spawnAcc = 0;
+
+    function spawn3DMeteor(ev, shower) {
+      if (ev.radH.alt <= 1) return;
+      const uR = horizToVec(ev.radH.az, ev.radH.alt);
+      const h1 = 104 + Math.random() * 10, h2 = 82 + Math.random() * 10;
+      const radDist = Math.sqrt(Math.random()) * 320, theta = Math.random() * Math.PI * 2;
+      const x1 = radDist * Math.cos(theta), y1 = radDist * Math.sin(theta), z1 = h1;
+      const pathLen = Math.min(65, (h1 - h2) / Math.max(0.18, uR.z));
+      const x2 = x1 - uR.x * pathLen, y2 = y1 - uR.y * pathLen, z2 = z1 - uR.z * pathLen;
+      const pts = [];
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7;
+        pts.push(vecToHoriz(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t));
+      }
+      if (pts[0].alt < 2 && pts[7].alt < 2) return;
+      const bright = Math.random() < 0.14 ? 2.2 : (0.95 + Math.random() * 0.85);
+      fisheyeMeteors.push({ pts, life: 0, maxLife: Math.max(0.22, Math.min(0.95, pathLen / Math.max(20, shower.vel))), width: bright, isFireball: bright > 2.0 });
+    }
+
+    function animateFisheye(now) {
+      const dt = Math.min(0.1, (now - lastAnimTs) / 1000);
+      lastAnimTs = now;
+      const c = prepCanvas(document.getElementById('fisheyeCanvas'));
+      if (c && currentEval) {
+        const { ctx, W, H } = c;
+        const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.43;
+
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+
+        const lp = Math.max(0, Math.min(1, (22.0 - state.sqm) / 4.5));
+        if (currentEval.regime === 'day') {
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+          g.addColorStop(0, '#273b56'); g.addColorStop(1, '#4b5a69');
+          ctx.fillStyle = g;
+        } else if (['civil', 'nautical', 'astro'].includes(currentEval.regime)) {
+          const tw = Math.max(0, Math.min(1, (currentEval.sunH.alt + 18) / 18));
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+          g.addColorStop(0, `rgb(${Math.round(8 + tw * 28)},${Math.round(14 + tw * 34)},${Math.round(28 + tw * 56)})`);
+          g.addColorStop(1, `rgb(${Math.round(18 + tw * 66)},${Math.round(24 + tw * 48)},${Math.round(42 + tw * 44)})`);
+          ctx.fillStyle = g;
+        } else {
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+          g.addColorStop(0, `rgb(${Math.round(6 + lp * 16)},${Math.round(9 + lp * 18)},${Math.round(16 + lp * 24)})`);
+          g.addColorStop(1, `rgb(${Math.round(16 + lp * 48)},${Math.round(20 + lp * 40)},${Math.round(30 + lp * 36)})`);
+          ctx.fillStyle = g;
+        }
+        ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+        // Directional urban light-pollution domes
+        if (currentEval.regime !== 'day' && lp > 0.03) {
+          const ringG = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R);
+          ringG.addColorStop(0, 'rgba(217,168,108,0)');
+          ringG.addColorStop(0.78, `rgba(217,168,108,${(lp * 0.16).toFixed(3)})`);
+          ringG.addColorStop(1, `rgba(230,174,104,${(lp * 0.34).toFixed(3)})`);
+          ctx.fillStyle = ringG; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+          for (const d of computeDirectionalLightDomes(state.lat, state.lon)) {
+            const dp = horizToFisheye(d.az, 0, cx, cy, R);
+            const domeR = R * (0.35 + d.strength * 0.48);
+            const peakA = Math.min(0.46, d.strength * lp * 0.55);
+            const dg = ctx.createRadialGradient(dp.x, dp.y, 4, dp.x, dp.y, domeR);
+            dg.addColorStop(0, `rgba(245,185,110,${peakA.toFixed(3)})`);
+            dg.addColorStop(0.5, `rgba(214,152,92,${(peakA * 0.35).toFixed(3)})`);
+            dg.addColorStop(1, 'rgba(214,152,92,0)');
+            ctx.fillStyle = dg; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+          }
+        }
+
+        // Moonlight halo
+        if (currentEval.moonH.alt > 0 && currentEval.regime !== 'day') {
+          const mp = horizToFisheye(currentEval.moonH.az, currentEval.moonH.alt, cx, cy, R);
+          const il = currentEval.moonIllum / 100;
+          const haloR = R * (0.28 + il * 0.55);
+          const mg = ctx.createRadialGradient(mp.x, mp.y, 2, mp.x, mp.y, haloR);
+          mg.addColorStop(0, `rgba(220,196,250,${(0.20 + il * 0.32).toFixed(2)})`);
+          mg.addColorStop(0.4, `rgba(192,132,252,${(0.05 + il * 0.14).toFixed(2)})`);
+          mg.addColorStop(1, 'rgba(192,132,252,0)');
+          ctx.fillStyle = mg; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+        }
+
+        // 4,548-star Yale catalog filtered to faintest visible threshold star
+        let renderedStars = 0, faintest = -2.0;
+        if (currentEval.nelmTotal > -1) {
+          for (let i = 0; i < domeStars.length; i++) {
+            const s = domeStars[i];
+            const extLoss = s.alt < 30 ? Math.pow((30 - s.alt) / 30, 1.5) * (0.55 + lp * 0.85) : 0;
+            const localLm = currentEval.nelmTotal - extLoss;
+            if (s.mag > localLm) continue;
+            renderedStars++;
+            if (s.mag > faintest) faintest = s.mag;
+            const p = horizToFisheye(s.az, s.alt, cx, cy, R);
+            const margin = localLm - s.mag;
+            const alpha = Math.min(0.96, 0.24 + Math.min(margin, 3.2) * 0.23) * (0.90 + 0.10 * Math.sin(now * 0.002 + s.phase));
+            const rad = margin < 0.5 ? 0.55 : Math.max(0.6, Math.min(2.1, 0.55 + margin * 0.23));
+            ctx.globalAlpha = alpha; ctx.fillStyle = s.tint;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Altitude rings
+        if (state.showGrid) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+          [30, 60].forEach(alt => { ctx.beginPath(); ctx.arc(cx, cy, R * ((90 - alt) / 90), 0, Math.PI * 2); ctx.stroke(); });
+          ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+        }
+
+        // Moon & Radiant markers
+        if (currentEval.moonH.alt > 0) {
+          const mp = horizToFisheye(currentEval.moonH.az, currentEval.moonH.alt, cx, cy, R);
+          ctx.fillStyle = '#f5ebd6'; ctx.beginPath(); ctx.arc(mp.x, mp.y, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#c084fc'; ctx.font = '10px ui-monospace, monospace'; ctx.fillText('Moon', mp.x + 8, mp.y + 3);
+        }
+        if (currentEval.radH.alt > 0) {
+          const rp = horizToFisheye(currentEval.radH.az, currentEval.radH.alt, cx, cy, R);
+          ctx.strokeStyle = 'rgba(122,162,247,0.85)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(rp.x, rp.y, 7, 0, Math.PI * 2);
+          ctx.moveTo(rp.x - 11, rp.y); ctx.lineTo(rp.x - 4, rp.y); ctx.moveTo(rp.x + 4, rp.y); ctx.lineTo(rp.x + 11, rp.y);
+          ctx.moveTo(rp.x, rp.y - 11); ctx.lineTo(rp.x, rp.y - 4); ctx.moveTo(rp.x, rp.y + 4); ctx.lineTo(rp.x, rp.y + 11);
+          ctx.stroke();
+          ctx.fillStyle = '#7aa2f7'; ctx.font = '10px ui-monospace, monospace'; ctx.fillText('R', rp.x + 10, rp.y - 6);
+        }
+
+        // 3D-projected Meteors
+        if (!state.simPaused && currentEval.hrObs > 0.01) {
+          spawnAcc += (currentEval.hrObs / 3600) * state.simSpeed * dt;
+          while (spawnAcc >= 1) {
+            spawn3DMeteor(currentEval, getShower());
+            spawnAcc -= 1;
+            if (fisheyeMeteors.length > 30) break;
+          }
+        }
+        for (let i = fisheyeMeteors.length - 1; i >= 0; i--) {
+          const m = fisheyeMeteors[i];
+          if (!state.simPaused) m.life += dt;
+          const prog = m.life / m.maxLife;
+          if (prog >= 1) { fisheyeMeteors.splice(i, 1); continue; }
+          const headIdx = prog * 7, tailIdx = Math.max(0, headIdx - 2.6);
+          const interp = idx => {
+            const i0 = Math.min(7, Math.floor(idx)), i1 = Math.min(7, i0 + 1), f = idx - i0;
+            return horizToFisheye(m.pts[i0].az + (m.pts[i1].az - m.pts[i0].az) * f, m.pts[i0].alt + (m.pts[i1].alt - m.pts[i0].alt) * f, cx, cy, R);
+          };
+          const pT = interp(tailIdx), pH = interp(headIdx);
+          const grad = ctx.createLinearGradient(pT.x, pT.y, pH.x, pH.y);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(1, m.isFireball ? '#f5deb3' : '#f8fafc');
+          ctx.strokeStyle = grad; ctx.globalAlpha = Math.sin(prog * Math.PI); ctx.lineWidth = m.width; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(pT.x, pT.y);
+          for (let k = Math.ceil(tailIdx); k <= Math.floor(headIdx); k++) {
+            const pk = horizToFisheye(m.pts[k].az, m.pts[k].alt, cx, cy, R); ctx.lineTo(pk.x, pk.y);
+          }
+          ctx.lineTo(pH.x, pH.y); ctx.stroke(); ctx.globalAlpha = 1;
+        }
+
+        // Visual-only 360° horizon obstruction silhouette (~9°, zero impact on HR numbers)
+        if (state.showHorizonMask) {
+          ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, Math.PI * 2, false);
+          for (let deg = 360; deg >= 0; deg -= 2) {
+            const pt = horizToFisheye(deg, 9 * HORIZON_PROFILE[deg % 360], cx, cy, R);
+            if (deg === 360) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.closePath(); ctx.fillStyle = '#050608'; ctx.fill('evenodd');
+          ctx.beginPath();
+          for (let deg = 0; deg <= 360; deg += 2) {
+            const pt = horizToFisheye(deg, 9 * HORIZON_PROFILE[deg % 360], cx, cy, R);
+            if (deg === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.closePath(); ctx.strokeStyle = 'rgba(148,163,184,0.24)'; ctx.lineWidth = 1; ctx.stroke();
+        }
+
+        ctx.restore();
+
+        const telEl = document.getElementById('fisheyeTelemetry');
+        if (telEl) telEl.textContent = `实绘星点 ${renderedStars} 颗 (最暗 ${renderedStars > 0 ? '+' + faintest.toFixed(1) + '等' : '--'}) · SQM ${currentEval.sqmTotal.toFixed(2)}`;
+
+        ctx.strokeStyle = '#2d3342'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#848b99'; ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('N', cx, cy - R - 13); ctx.fillText('S', cx, cy + R + 13);
+        ctx.fillText('E', cx - R - 14, cy); ctx.fillText('W', cx + R + 14, cy);
+      }
+      requestAnimationFrame(animateFisheye);
+    }
+
+    // =========================================================================
+    // 7. Render All
+    // =========================================================================
+    function renderAll() {
+      const shower = getShower();
+      const params = {
+        lat: state.lat, lon: state.lon, sqm: state.sqm,
+        zhr: state.zhr, r: state.r, gamma: state.gamma, kExt: state.kExt,
+        enableApex: state.enableApex, enableMassSeg: state.enableMassSeg
+      };
+
+      // 24h series
+      series24h = [];
+      let bestPt = null, bestLabel = '--';
+      for (let i = 0; i <= 48; i++) {
+        const dt = makeDateFromLocal(state.dateStr, i * 30, state.lon);
+        const ev = evaluateAtMoment(dt, shower, params);
+        series24h.push(ev);
+        if (!bestPt || ev.hrObs > bestPt.hrObs) { bestPt = ev; bestLabel = formatMinutesFromNoon(i * 30).full; }
+      }
+
+      // 1-week continuous series (Peak -4d to Peak +3d)
+      const refYear = parseInt(state.dateStr.slice(0, 4), 10) || new Date().getFullYear();
+      const peakEveningUtc = new Date(Date.UTC(refYear, shower.peakM - 1, shower.peakD - 1, 12, 0, 0));
+      weekData = [];
+      for (let off = -4; off <= 3; off++) {
+        const dObj = new Date(peakEveningUtc.getTime() + off * 86400000);
+        const ds = `${dObj.getUTCFullYear()}-${String(dObj.getUTCMonth() + 1).padStart(2, '0')}-${String(dObj.getUTCDate()).padStart(2, '0')}`;
+        const mdLabel = `${dObj.getUTCMonth() + 1}/${dObj.getUTCDate()}`;
+        const stepCount = off === 3 ? 24 : 23;
+        for (let hr = 0; hr <= stepCount; hr++) {
+          const minsFromNoon = hr * 60;
+          const dt = makeDateFromLocal(ds, minsFromNoon, state.lon);
+          const fracDays = off + (hr - 12) / 24;
+          const dayZhr = state.zhr * showerActivityFactor(shower, fracDays);
+          const ev = evaluateAtMoment(dt, shower, { ...params, zhr: dayZhr, deltaDays: fracDays });
+          const tf = formatMinutesFromNoon(minsFromNoon);
+          weekData.push({
+            dateStr: ds, minsFromNoon: Math.min(1430, minsFromNoon), utcMs: dt.getTime(), dayZhr, ev,
+            axisTick: hr === 12 ? `${mdLabel}${off === 0 ? ' 极大' : (off > 0 ? ' +' + off + 'd' : ' ' + off + 'd')}` : '',
+            tooltipTitle: `${ds} ${tf.full} (${off === 0 ? '极大夜' : (off > 0 ? '极大+' + off + '天' : '极大' + off + '天')})`
+          });
+        }
+      }
+
+      currentEval = evaluateAtMoment(makeDateFromLocal(state.dateStr, state.minutesFromNoon, state.lon), shower, params);
+
+      // Text & KPIs
+      document.getElementById('timeAxisLabel').textContent = formatMinutesFromNoon(state.minutesFromNoon).full;
+      document.getElementById('skyStateBadge').textContent = regimeText(currentEval.regime, currentEval.moonIllum);
+      document.getElementById('kpiHrObs').textContent = currentEval.hrObs.toFixed(1);
+      document.getElementById('kpiNelm').textContent = currentEval.nelmTotal > 0 ? currentEval.nelmTotal.toFixed(2) : '不可见';
+      document.getElementById('kpiStars').textContent = Math.round(currentEval.starsTotal).toLocaleString();
+      document.getElementById('kpiRadPos').textContent = `${currentEval.radH.alt.toFixed(1)}° / ${Math.round(currentEval.radH.az)}°`;
+      document.getElementById('kpiMoonPos').textContent = currentEval.moonH.alt > 0
+        ? `${Math.round(currentEval.moonIllum)}% · 仰角 ${currentEval.moonH.alt.toFixed(0)}°`
+        : `${Math.round(currentEval.moonIllum)}% · 地平线下`;
+
+      // 4-factor reduction bars
+      const redLp = Math.max(0, Math.min(100, (1 - Math.min(1, currentEval.kLp)) * 100));
+      const redMoon = Math.max(0, Math.min(100, (1 - Math.min(1, currentEval.kMoon)) * 100));
+      const redGeo = Math.max(0, Math.min(100, (1 - Math.min(1, currentEval.kGeo)) * 100));
+      const redTwil = Math.max(0, Math.min(100, (1 - Math.min(1, currentEval.kTwil)) * 100));
+      const redTotal = Math.max(0, Math.min(100, (1 - (state.zhr > 0 ? Math.min(1, currentEval.hrShower / state.zhr) : 0)) * 100));
+      document.getElementById('redLpPct').textContent = `-${redLp.toFixed(1)}%`; document.getElementById('redLpBar').style.width = `${redLp.toFixed(1)}%`;
+      document.getElementById('redMoonPct').textContent = `-${redMoon.toFixed(1)}%`; document.getElementById('redMoonBar').style.width = `${redMoon.toFixed(1)}%`;
+      document.getElementById('redGeoPct').textContent = `-${redGeo.toFixed(1)}%`; document.getElementById('redGeoBar').style.width = `${redGeo.toFixed(1)}%`;
+      document.getElementById('redTwilPct').textContent = `-${redTwil.toFixed(1)}%`; document.getElementById('redTwilBar').style.width = `${redTwil.toFixed(1)}%`;
+      document.getElementById('redTotalLabel').textContent = `群内综合总缩减 -${redTotal.toFixed(1)}% (ZHR ${state.zhr} → 群内 ${currentEval.hrShower.toFixed(1)} 颗/时)`;
+
+      // Fisheye sub-cards
+      document.getElementById('facLp').textContent = `${(currentEval.kLp * 100).toFixed(1)}%`;
+      document.getElementById('facLpSub').textContent = `星数 ${(currentEval.rStarLp * 100).toFixed(1)}%`;
+      document.getElementById('facMoon').textContent = `${(currentEval.kMoon * 100).toFixed(1)}%`;
+      document.getElementById('facMoonSub').textContent = `星数再缩 ${(currentEval.rStarMoon * 100).toFixed(1)}%`;
+      document.getElementById('facGeo').textContent = `${(currentEval.kGeo * 100).toFixed(1)}%`;
+      document.getElementById('facGeoSub').textContent = `h_R = ${Math.max(0, currentEval.radH.alt).toFixed(1)}°`;
+      document.getElementById('facSky').textContent = `${(currentEval.kTwil * 100).toFixed(0)}%`;
+      document.getElementById('facSkySub').textContent = `太阳 ${currentEval.sunH.alt.toFixed(1)}°`;
+
+      // Param readouts
+      document.getElementById('valSqmLabel').textContent = `${state.sqm.toFixed(2)} mag/arcsec²`;
+      let nearB = BORTLE_LEVELS[0], minD = 99;
+      for (const b of BORTLE_LEVELS) { const d = Math.abs(b.sqm - state.sqm); if (d < minD) { minD = d; nearB = b; } }
+      document.getElementById('bortleDesc').textContent = `Bortle ${nearB.cls} · ${nearB.name}`;
+      document.querySelectorAll('.bortle-chip').forEach(el => el.classList.toggle('active', Number(el.dataset.cls) === nearB.cls));
+      document.getElementById('showerMetaName').textContent = `${shower.name} (${shower.code})`;
+      document.getElementById('showerMetaVel').textContent = `V∞ = ${shower.vel} km/s`;
+      document.getElementById('valZhr').textContent = state.zhr;
+      document.getElementById('valR').textContent = state.r.toFixed(2);
+      document.getElementById('valGamma').textContent = state.gamma.toFixed(2);
+      document.getElementById('valKext').textContent = `${state.kExt.toFixed(2)} mag/am`;
+
+      const segPhase = currentEval.deltaDays < -0.4 ? '极大前偏暗' : (currentEval.deltaDays <= 1.5 ? '极大/后偏亮' : '后期回稳');
+      document.getElementById('physicsStatusNote').textContent = `动态 r_eff=${currentEval.rEff.toFixed(2)} (${segPhase}) · 向点 ${currentEval.apexH.alt.toFixed(0)}° → 偶发 +${currentEval.hrSpo.toFixed(1)} 颗/时`;
+      document.getElementById('bestWindowNote').textContent = bestPt && bestPt.hrObs > 0.2
+        ? `今夜峰值预计出现在 ${bestLabel}，辐射点高度 ${bestPt.radH.alt.toFixed(1)}°，实际可见流量约 ${bestPt.hrObs.toFixed(1)} 颗/小时（平均约 ${(60 / bestPt.hrObs).toFixed(1)} 分钟 1 颗）。`
+        : '当前日期与地点下辐射点过低或受强光干扰，建议切换观测日期或周边暗空点。';
+      document.getElementById('cutoffTag').textContent = currentEval.nelmTotal > 0 ? `截断 +${currentEval.nelmTotal.toFixed(2)} 等` : '白昼/强暮光';
+
+      document.getElementById('mathLiveBox').innerHTML = `
+        <div class="subcard">1. 光污染与质量分选：距极大 ${currentEval.deltaDays >= 0 ? '+' : ''}${currentEval.deltaDays.toFixed(1)}d → r_eff=${currentEval.rEff.toFixed(2)} (${segPhase})；SQM ${state.sqm.toFixed(2)} → N★=${Math.round(currentEval.starsLp)} (${(currentEval.rStarLp * 100).toFixed(1)}%) → K_lp=${(currentEval.kLp * 100).toFixed(1)}%</div>
+        <div class="subcard">2. KS91 月光散射：α=${currentEval.phaseAngle.toFixed(1)}°, h_M=${currentEval.moonH.alt.toFixed(1)}°, ρ=${currentEval.moonSep.toFixed(1)}° → ΔB=+${currentEval.dBMoon.toFixed(1)} nL → 星空再缩 ${(currentEval.rStarMoon * 100).toFixed(1)}% → K_moon=${(currentEval.kMoon * 100).toFixed(1)}%</div>
+        <div class="subcard">3. 几何与向点追击：群内 ${currentEval.hrShower.toFixed(1)} (sin^γ=${currentEval.kGeo.toFixed(2)}) + 偶发 ${currentEval.hrSpo.toFixed(1)} (h_apex=${currentEval.apexH.alt.toFixed(1)}°) = ${currentEval.hrObs.toFixed(1)} 颗/时</div>
+      `;
+
+      draw24hChart();
+      drawWeekChart();
+      if (state.activeTab === 'analysis') drawMagAndRatioCharts();
+      drawOfflineMap();
+    }
+
+    // =========================================================================
+    // 8. Interactions & Startup
+    // =========================================================================
+    function syncTimeInputs() {
+      document.getElementById('inputTime').value = formatMinutesFromNoon(state.minutesFromNoon).hhmm;
+      document.getElementById('sliderTimeMin').value = state.minutesFromNoon;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.opacity = '1';
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => { t.style.opacity = '0'; }, 2200);
+    }
+
+    function updateDarkSpotButtonUI(spotInfo = null) {
+      const btn = document.getElementById('btnDarkSpot');
+      const hint = document.getElementById('darkSpotHint');
+      if (state.darkSpotActive && spotInfo) {
+        btn.textContent = '切回本地';
+        btn.classList.add('btn-active');
+        const gain = spotInfo.sqm - state.localAnchor.sqm;
+        hint.textContent = `已切换：${spotInfo.name}（距本地 ${spotInfo.distKm} km · SQM ${spotInfo.sqm.toFixed(2)}${gain > 0 ? `，改善 +${gain.toFixed(2)} mag` : ''}）`;
+        hint.classList.remove('hidden');
+      } else {
+        btn.textContent = '周边100km光污染最小地点';
+        btn.classList.remove('btn-active');
+        hint.classList.add('hidden');
+      }
+    }
+
+    function applyPickedLocation(lat, lon, labelName, customSqm = null) {
+      const estSqm = customSqm !== null ? customSqm : estimateLocalSqm(lat, lon);
+      state.lat = Number(lat.toFixed(2));
+      state.lon = Number(lon.toFixed(2));
+      state.sqm = estSqm;
+      state.darkSpotActive = false;
+      state.localAnchor = { lat: state.lat, lon: state.lon, sqm: estSqm, label: labelName };
+      document.getElementById('inputLat').value = state.lat;
+      document.getElementById('inputLon').value = state.lon;
+      document.getElementById('sliderSqm').value = estSqm;
+      document.getElementById('geoStatus').textContent = `${labelName} (${state.lat}°, ${state.lon}°)`;
+      document.getElementById('mapPickerStatus').textContent = `已选：${labelName} · ${state.lat}°N, ${state.lon}°E · 预估 SQM ${estSqm.toFixed(2)}`;
+      updateDarkSpotButtonUI();
+      renderAll();
+    }
+
+    function runOfflineSearch() {
+      const q = document.getElementById('placeSearchInput').value.trim().toLowerCase();
+      const box = document.getElementById('searchResultsBox');
+      if (!q) { box.classList.add('hidden'); return; }
+      const matches = OFFLINE_GAZETTEER.filter(([name, alias]) => name.toLowerCase().includes(q) || alias.toLowerCase().includes(q)).slice(0, 6);
+      box.classList.remove('hidden');
+      if (!matches.length) {
+        box.innerHTML = '<div style="font-size:11px;color:var(--muted);padding:4px 0;">离线地名库未匹配到该词，请尝试输入省/市名（如：杭州、丽江、冷湖）或直接在下方地图点击任意坐标。</div>';
+        return;
+      }
+      box.innerHTML = '';
+      matches.forEach(([name, alias, lat, lon, sqm]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'search-item';
+        btn.innerHTML = `<div style="font-size:12px;">${name}</div><div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px;">${alias.split(' ')[0]} · ${lat}°, ${lon}° · SQM ${sqm.toFixed(1)}</div>`;
+        btn.addEventListener('click', () => {
+          state.mapView.lat = lat; state.mapView.lon = lon; state.mapView.zoom = Math.max(state.mapView.zoom, 2.2);
+          applyPickedLocation(lat, lon, name, sqm);
+          box.classList.add('hidden');
+          showToast(`已切换观测点至 ${name}`);
+        });
+        box.appendChild(btn);
+      });
+    }
+
+    function requestDeviceLocation() {
+      const statusEl = document.getElementById('geoStatus');
+      if (!navigator.geolocation) { statusEl.textContent = '不支持自动定位 · 可手动/地图选点'; return; }
+      statusEl.textContent = '本地定位中…';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const lat = Number(pos.coords.latitude.toFixed(2)), lon = Number(pos.coords.longitude.toFixed(2));
+          CITIES[0].lat = lat; CITIES[0].lon = lon; CITIES[0].sqm = estimateLocalSqm(lat, lon);
+          state.cityId = 'auto'; document.getElementById('citySelect').value = 'auto';
+          state.mapView.lat = lat; state.mapView.lon = lon;
+          applyPickedLocation(lat, lon, '本地', CITIES[0].sqm);
+        },
+        () => {
+          statusEl.textContent = '定位不可用 · 可手动/地图选点';
+          state.localAnchor = { lat: state.lat, lon: state.lon, sqm: state.sqm, label: '本地默认' };
+          updateDarkSpotButtonUI();
+          renderAll();
+        },
+        { enableHighAccuracy: false, timeout: 4000, maximumAge: 600000 }
+      );
+    }
+
+    function applyDeviceClockAndNearestShower() {
+      const now = new Date();
+      const hh = now.getHours(), mm = now.getMinutes();
+      const baseDay = new Date(now.getTime());
+      if (hh < 12) baseDay.setDate(baseDay.getDate() - 1);
+      state.dateStr = `${baseDay.getFullYear()}-${String(baseDay.getMonth() + 1).padStart(2, '0')}-${String(baseDay.getDate()).padStart(2, '0')}`;
+      state.minutesFromNoon = hh >= 12 ? (hh - 12) * 60 + mm : (hh + 12) * 60 + mm;
+      document.getElementById('inputDate').value = state.dateStr;
+      syncTimeInputs();
+
+      const { shower, daysDiff } = findNearestShower(now);
+      state.showerId = shower.id; state.zhr = shower.zhr; state.r = shower.r;
+      document.getElementById('showerSelect').value = shower.id;
+      document.getElementById('sliderZhr').value = shower.zhr;
+      document.getElementById('sliderR').value = shower.r;
+      document.getElementById('showerAutoTag').textContent = daysDiff === 0 ? '自动匹配 · 今夜极大' : `自动匹配 · 距极大 ${daysDiff} 天`;
+    }
+
+    function wireCanvasChartInteraction(canvasId, tooltipId, getDataArr, onPick, drawFn, fmtTooltip) {
+      const canvas = document.getElementById(canvasId);
+      const tip = document.getElementById(tooltipId);
+      const padL = 42, padR = 42;
+      const idxFromEvent = e => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const arr = getDataArr();
+        if (!arr.length) return -1;
+        const frac = Math.max(0, Math.min(1, (x - padL) / Math.max(1, rect.width - padL - padR)));
+        return Math.round(frac * (arr.length - 1));
+      };
+      canvas.addEventListener('mousemove', e => {
+        const idx = idxFromEvent(e);
+        if (idx < 0) return;
+        drawFn(idx);
+        const rect = canvas.getBoundingClientRect();
+        tip.innerHTML = fmtTooltip(idx);
+        tip.style.display = 'block';
+        const left = Math.min(rect.width - tip.offsetWidth - 8, Math.max(8, e.clientX - rect.left + 12));
+        tip.style.left = left + 'px';
+        tip.style.top = '10px';
+      });
+      canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; drawFn(-1); });
+      canvas.addEventListener('click', e => {
+        const idx = idxFromEvent(e);
+        if (idx >= 0) onPick(idx);
+      });
+    }
+
+    function initUI() {
+      const shSel = document.getElementById('showerSelect');
+      METEOR_SHOWERS.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.name} · ZHR ${s.zhr}`; shSel.appendChild(o); });
+      shSel.addEventListener('change', () => {
+        state.showerId = shSel.value; const sh = getShower();
+        state.zhr = sh.zhr; state.r = sh.r;
+        document.getElementById('sliderZhr').value = sh.zhr; document.getElementById('sliderR').value = sh.r;
+        document.getElementById('showerAutoTag').textContent = '手动选择';
+        renderAll();
+      });
+
+      const cSel = document.getElementById('citySelect');
+      CITIES.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; cSel.appendChild(o); });
+      cSel.addEventListener('change', () => {
+        const c = CITIES.find(x => x.id === cSel.value); if (!c) return;
+        state.cityId = c.id; state.mapView.lat = c.lat; state.mapView.lon = c.lon;
+        applyPickedLocation(c.lat, c.lon, c.id === 'auto' ? '本地' : c.name.split(' ')[0], c.sqm);
+      });
+
+      const bBar = document.getElementById('bortleBar');
+      BORTLE_LEVELS.forEach(b => {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.cls = b.cls;
+        btn.className = 'bortle-chip mono'; btn.textContent = b.cls; btn.title = `Bortle ${b.cls}: ${b.name}`;
+        btn.addEventListener('click', () => { state.sqm = b.sqm; document.getElementById('sliderSqm').value = b.sqm; renderAll(); });
+        bBar.appendChild(btn);
+      });
+
+      document.getElementById('btnDarkSpot').addEventListener('click', () => {
+        if (!state.darkSpotActive) {
+          state.localAnchor = { lat: state.lat, lon: state.lon, sqm: state.sqm, label: '本地' };
+          const spot = findDarkestWithin100Km(state.localAnchor.lat, state.localAnchor.lon, state.localAnchor.sqm);
+          if (!spot) return;
+          state.darkSpotActive = true; state.lat = spot.lat; state.lon = spot.lon; state.sqm = spot.sqm;
+          document.getElementById('inputLat').value = state.lat; document.getElementById('inputLon').value = state.lon; document.getElementById('sliderSqm').value = state.sqm;
+          document.getElementById('geoStatus').textContent = `暗空点 · ${spot.distKm} km`;
+          updateDarkSpotButtonUI(spot); renderAll();
+          showToast(`已切换至周边 100 km 光污染最小地点（SQM ${spot.sqm.toFixed(2)}）`);
+        } else {
+          state.darkSpotActive = false; state.lat = state.localAnchor.lat; state.lon = state.localAnchor.lon; state.sqm = state.localAnchor.sqm;
+          document.getElementById('inputLat').value = state.lat; document.getElementById('inputLon').value = state.lon; document.getElementById('sliderSqm').value = state.sqm;
+          document.getElementById('geoStatus').textContent = '已切回本地';
+          updateDarkSpotButtonUI(); renderAll();
+          showToast('已切回本地观测坐标');
+        }
+      });
+
+      // Map drawer & pan/zoom/click
+      const toggleMap = (open = null) => {
+        const d = document.getElementById('mapPickerDrawer'), b = document.getElementById('btnToggleMap');
+        const willOpen = open !== null ? open : d.classList.contains('hidden');
+        d.classList.toggle('hidden', !willOpen);
+        b.classList.toggle('btn-active', willOpen);
+        if (willOpen) { state.mapView.lat = state.lat; state.mapView.lon = state.lon; state.mapView.zoom = Math.max(1.4, state.mapView.zoom); drawOfflineMap(); }
+      };
+      document.getElementById('btnToggleMap').addEventListener('click', () => toggleMap());
+      document.getElementById('btnCloseMap').addEventListener('click', () => toggleMap(false));
+      document.getElementById('btnPlaceSearch').addEventListener('click', runOfflineSearch);
+      document.getElementById('placeSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runOfflineSearch(); } });
+      document.getElementById('btnMapZoomIn').addEventListener('click', () => { state.mapView.zoom = Math.min(8, state.mapView.zoom * 1.4); drawOfflineMap(); });
+      document.getElementById('btnMapZoomOut').addEventListener('click', () => { state.mapView.zoom = Math.max(0.5, state.mapView.zoom / 1.4); drawOfflineMap(); });
+
+      const mapCv = document.getElementById('offlineMapCanvas');
+      let dragging = false, moved = false, dragStart = null;
+      mapCv.addEventListener('mousedown', e => { dragging = true; moved = false; dragStart = { x: e.clientX, y: e.clientY, lat: state.mapView.lat, lon: state.mapView.lon }; });
+      window.addEventListener('mousemove', e => {
+        if (!dragging || !dragStart) return;
+        const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+        if (Math.hypot(dx, dy) > 4) moved = true;
+        const rect = mapCv.getBoundingClientRect();
+        const scale = Math.min(rect.width, rect.height) * 0.0155 * state.mapView.zoom;
+        const cosLat = Math.max(0.2, Math.cos(dragStart.lat * DEG));
+        state.mapView.lat = Math.max(-75, Math.min(75, dragStart.lat + dy / scale));
+        state.mapView.lon = Math.max(-180, Math.min(180, dragStart.lon - dx / (cosLat * scale)));
+        drawOfflineMap();
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      mapCv.addEventListener('click', e => {
+        if (moved) return;
+        const rect = mapCv.getBoundingClientRect();
+        const { lat, lon } = mapUnproject(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+        applyPickedLocation(lat, lon, '地图选点');
+      });
+      mapCv.addEventListener('wheel', e => {
+        e.preventDefault();
+        state.mapView.zoom = Math.max(0.5, Math.min(8, state.mapView.zoom * (e.deltaY < 0 ? 1.2 : 0.83)));
+        drawOfflineMap();
+      }, { passive: false });
+
+      // Coordinates, Date, Time
+      document.getElementById('inputLat').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { state.lat = Math.max(-89, Math.min(89, v)); renderAll(); } });
+      document.getElementById('inputLon').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { state.lon = Math.max(-180, Math.min(180, v)); renderAll(); } });
+      document.getElementById('inputDate').addEventListener('change', e => { if (e.target.value) { state.dateStr = e.target.value; renderAll(); } });
+      document.getElementById('inputTime').addEventListener('change', e => {
+        if (!e.target.value) return;
+        const [hh, mm] = e.target.value.split(':').map(Number);
+        state.minutesFromNoon = hh >= 12 ? (hh - 12) * 60 + mm : (hh + 12) * 60 + mm;
+        document.getElementById('sliderTimeMin').value = state.minutesFromNoon; renderAll();
+      });
+      document.getElementById('sliderTimeMin').addEventListener('input', e => { state.minutesFromNoon = parseInt(e.target.value, 10); syncTimeInputs(); renderAll(); });
+      document.getElementById('btnNow').addEventListener('click', () => { applyDeviceClockAndNearestShower(); renderAll(); showToast('已同步设备时间并匹配临近流星雨'); });
+      document.getElementById('btnPeakDate').addEventListener('click', () => {
+        const sh = getShower(), yr = new Date().getFullYear();
+        state.dateStr = `${yr}-${String(sh.peakM).padStart(2, '0')}-${String(sh.peakD).padStart(2, '0')}`;
+        state.minutesFromNoon = 840; document.getElementById('inputDate').value = state.dateStr; syncTimeInputs(); renderAll();
+        showToast(`已切换至 ${sh.name} 极大夜`);
+      });
+      document.getElementById('btnLocate').addEventListener('click', requestDeviceLocation);
+
+      const bind = (id, key, flt = true) => document.getElementById(id).addEventListener('input', e => { state[key] = flt ? parseFloat(e.target.value) : parseInt(e.target.value, 10); renderAll(); });
+      bind('sliderSqm', 'sqm', true); bind('sliderZhr', 'zhr', false); bind('sliderR', 'r', true); bind('sliderGamma', 'gamma', true); bind('sliderKext', 'kExt', true);
+
+      document.getElementById('simSpeed').addEventListener('change', e => { state.simSpeed = parseInt(e.target.value, 10); });
+      document.getElementById('chkGrid').addEventListener('change', e => { state.showGrid = e.target.checked; });
+      document.getElementById('chkHorizon').addEventListener('change', e => { state.showHorizonMask = e.target.checked; });
+      document.getElementById('chkApex').addEventListener('change', e => { state.enableApex = e.target.checked; renderAll(); });
+      document.getElementById('chkMassSeg').addEventListener('change', e => { state.enableMassSeg = e.target.checked; renderAll(); });
+      document.getElementById('btnPause').addEventListener('click', e => { state.simPaused = !state.simPaused; e.target.textContent = state.simPaused ? '继续' : '暂停'; });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.tab-content').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${state.activeTab}`).classList.remove('hidden');
+          if (state.activeTab === 'analysis') setTimeout(drawMagAndRatioCharts, 20);
+        });
+      });
+
+      // Interactive tooltips & click-to-jump on both Canvas charts
+      wireCanvasChartInteraction(
+        'timelineCanvas', 'timelineTooltip', () => series24h,
+        idx => { state.minutesFromNoon = idx * 30; syncTimeInputs(); renderAll(); },
+        draw24hChart,
+        idx => {
+          const pt = series24h[idx];
+          return `<div><strong>${formatMinutesFromNoon(idx * 30).full}</strong> · ${regimeText(pt.regime, pt.moonIllum)}</div><div>总可见 ${pt.hrObs.toFixed(1)} 颗/时 (群内 ${pt.hrShower.toFixed(1)} + 偶发 ${pt.hrSpo.toFixed(1)})</div><div>辐射点 ${Math.max(0, pt.radH.alt).toFixed(1)}° · NELM ${pt.nelmTotal > 0 ? pt.nelmTotal.toFixed(1) : '--'} · r=${pt.rEff.toFixed(2)}</div>`;
+        }
+      );
+      wireCanvasChartInteraction(
+        'weekCanvas', 'weekTooltip', () => weekData,
+        idx => {
+          const pt = weekData[idx];
+          state.dateStr = pt.dateStr; state.minutesFromNoon = pt.minsFromNoon;
+          document.getElementById('inputDate').value = state.dateStr; syncTimeInputs(); renderAll();
+          showToast(`已定位至 ${pt.tooltipTitle}`);
+        },
+        drawWeekChart,
+        idx => {
+          const pt = weekData[idx];
+          return `<div><strong>${pt.tooltipTitle}</strong></div><div>总可见 ${pt.ev.hrObs.toFixed(1)} 颗/时 (群内 ${pt.ev.hrShower.toFixed(1)} + 偶发 ${pt.ev.hrSpo.toFixed(1)})</div><div>${regimeText(pt.ev.regime, pt.ev.moonIllum)} · ZHR≈${pt.dayZhr.toFixed(0)} · r=${pt.ev.rEff.toFixed(2)}</div>`;
+        }
+      );
+
+      // Export JSON & Copy Git
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        if (!currentEval) return;
+        const blob = new Blob([JSON.stringify({
+          project: 'MetroWhisper', location: { lat: state.lat, lon: state.lon, sqm: state.sqm },
+          date: state.dateStr, shower: getShower(),
+          snapshot: { time: formatMinutesFromNoon(state.minutesFromNoon).full, hr_obs: Number(currentEval.hrObs.toFixed(2)), nelm: Number(currentEval.nelmTotal.toFixed(2)), stars: Math.round(currentEval.starsTotal) },
+          forecast_24h: series24h.map((p, i) => ({ time: formatMinutesFromNoon(i * 30).full, regime: p.regime, hr: Number(p.hrObs.toFixed(2)), rad_alt: Number(Math.max(0, p.radH.alt).toFixed(1)) }))
+        }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = `metrowhisper_${state.showerId.toLowerCase()}_${state.dateStr}.json`; a.click(); URL.revokeObjectURL(url);
+        showToast('已导出 24 小时模拟 JSON');
+      });
+
+      document.getElementById('btnCopyGit').addEventListener('click', () => {
+        const text = document.getElementById('gitCmdBlock').textContent;
+        const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); showToast('已复制推送命令'); } catch (e) {} document.body.removeChild(ta); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast('已复制推送命令')).catch(fallback);
+        else fallback();
+      });
+
+      window.addEventListener('resize', () => { draw24hChart(); drawWeekChart(); if (state.activeTab === 'analysis') drawMagAndRatioCharts(); drawOfflineMap(); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initUI();
+      applyDeviceClockAndNearestShower();
+      renderAll();
+      requestDeviceLocation();
+      requestAnimationFrame(animateFisheye);
+    });
+  </script>
+</body>
+</html>
