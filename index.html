@@ -271,6 +271,22 @@
     .radar-dot.sample { background: #f59e0b; }
     .hide-mobile { display: none; }
     @media (min-width: 640px) { .hide-mobile { display: inline-block; } }
+
+    .subtext a { color: #93c5fd; }
+    .grid-time > div { min-width:0; }
+    .grid-time input { box-sizing:border-box; min-inline-size:0; padding-inline:5px; }
+    @media(max-width:639px) {
+      .grid-time { grid-template-columns:minmax(0,1.22fr) minmax(0,1fr); gap:8px 14px; }
+      .grid-time input { width:calc(100% - 5px); font:12px system-ui; }
+      .grid-time input::-webkit-date-and-time-value { text-align:left; min-width:0; }
+      .loc-btns { grid-template-columns:1fr 1.1fr; }
+      .loc-btns .btn { padding-inline:3px; white-space:normal; }
+    }
+    @media(min-width:900px) {
+      .loc-controls {display:grid; grid-template-columns:minmax(0,1fr);}
+      .loc-btns {display:grid; grid-template-columns:1fr 1.1fr;}
+      .loc-btns .btn {white-space:normal;}
+    }
   </style>
 </head>
 <body>
@@ -290,12 +306,12 @@
           <circle cx="33" cy="16" r="1.1" fill="#cbd5e1" opacity="0.6"/>
         </svg>
         <span class="brand-title">MeteorWhisper</span>
-        <span class="brand-sub">流星雨实际可见流量与全天鱼眼模拟（零外网离线内核）</span>
+        <span class="brand-sub">流星雨实际可见流量与全天鱼眼模拟</span>
       </div>
       <div class="topbar-actions">
         <span id="showerAutoTag" class="mono hide-mobile" style="font-size:11px;color:var(--muted);">自动匹配</span>
         <select id="showerSelect" aria-label="选择流星雨" style="width:auto;max-width:210px;"></select>
-        <button id="btnPeakDate" type="button" class="btn">极大夜</button>
+        <button id="btnPeakDate" type="button" class="btn">定位极大</button>
         <button id="btnExportJson" type="button" class="btn hide-mobile">导出 JSON</button>
       </div>
     </div>
@@ -317,7 +333,7 @@
           <div class="loc-controls">
             <select id="citySelect"></select>
             <div class="loc-btns">
-              <button id="btnToggleMap" type="button" class="btn btn-sm">地图/搜索</button>
+              <button id="btnToggleMap" type="button" class="btn btn-sm">光污染地图、地点搜索</button>
               <button id="btnDarkSpot" type="button" class="btn btn-sm" title="在当前位置周边 100 km 范围内搜索光污染最小的观测区域">周边100km光污染最小地点</button>
             </div>
           </div>
@@ -328,11 +344,11 @@
         <div class="grid grid-2">
           <div>
             <label for="inputLat" class="field-label">纬度 (°N)</label>
-            <input id="inputLat" type="number" step="0.01" min="-89" max="89" value="31.23" class="input mono" />
+            <input id="inputLat" type="number" step="0.00001" min="-89" max="89" value="31.23" class="input mono" />
           </div>
           <div>
             <label for="inputLon" class="field-label">经度 (°E)</label>
-            <input id="inputLon" type="number" step="0.01" min="-180" max="180" value="121.47" class="input mono" />
+            <input id="inputLon" type="number" step="0.00001" min="-180" max="180" value="121.47" class="input mono" />
           </div>
         </div>
 
@@ -352,10 +368,16 @@
         </div>
       </div>
 
+      <div class="subtext" style="margin-top:9px">
+        <strong id="peakLocal" style="color:var(--text)"></strong> · <span id="zoneLabel"></span>
+        <details><summary>极大预测与时间说明</summary>
+          <span id="peakUtc"></span> · 依据 <a href="https://www.imo.net/files/data/calendar/cal2027.pdf">IMO</a> 的典型极大太阳黄经和地球轨道计算。实际峰值可能提前或推迟，多峰及突发活动未计入。观测日从当地正午延续至次日正午，凌晨时刻归入前一观测夜。
+        </details>
+      </div>
       <!-- Time Scrubber -->
       <div class="divider row-wrap" style="gap:10px;">
         <span style="font-size:11px;color:var(--muted);">时间轴</span>
-        <input id="sliderTimeMin" type="range" min="0" max="1440" step="10" value="840" style="flex:1;min-width:150px;" />
+        <input id="sliderTimeMin" type="range" min="0" max="1440" step="1" value="840" style="flex:1;min-width:150px;" />
         <span id="timeAxisLabel" class="mono" style="font-size:12px;min-width:84px;text-align:right;">次日 02:00</span>
         <span id="skyStateBadge" class="badge">纯黑夜</span>
       </div>
@@ -371,6 +393,10 @@
           <button id="btnMapZoomIn" type="button" class="btn btn-sm" title="放大地图">＋</button>
           <button id="btnMapZoomOut" type="button" class="btn btn-sm" title="缩小地图">－</button>
           <button id="btnCloseMap" type="button" class="btn btn-sm">收起地图</button>
+        </div>
+        <div class="subtext"><span id="atlasStatus">正在载入光污染图集…</span> · 天顶亮度估算，非实时 ·
+          <a href="https://doi.org/10.5880/GFZ.1.4.2016.001">Falchi 等，世界夜空亮度图集（2016）</a> ·
+          <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · 已重采样并换算为 SQM
         </div>
         <div id="searchResultsBox" class="hidden search-grid"></div>
         <div class="map-wrap">
@@ -518,7 +544,7 @@
         <div class="row-between">
           <div>
             <h2>全天鱼眼视角模拟</h2>
-            <p class="subtext">等距方位投影 · 真实 DEM 高程地形遮挡 · 定向光污染分布 · 4,548 星实绘至最暗极限</p>
+            <p class="subtext">等距方位投影 · 定向光污染分布 · 4,548 星实绘至最暗极限</p>
           </div>
           <div class="row" style="gap:10px;">
             <label class="row" style="gap:4px;font-size:11px;color:var(--muted);cursor:pointer;">
@@ -539,8 +565,12 @@
 
         <div class="fisheye-wrap">
           <canvas id="fisheyeCanvas"></canvas>
-          <div id="fisheyeTelemetry" class="mono" style="position:absolute;bottom:8px;left:10px;font-size:11px;color:var(--muted);pointer-events:none;">实绘星点 -- 颗</div>
-          <div style="position:absolute;bottom:8px;right:10px;font-size:11px;color:var(--dim);pointer-events:none;">仰视全天（上北下南，左东右西）</div>
+        </div>
+        <div class="subtext">
+          <div id="terrainStatus" aria-live="polite"></div>
+          <span id="fisheyeTelemetry"></span> · 上北下南，左东右西
+          <details><summary>地形数据与精度</summary>
+          <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a> · 近场约 30–40 米网格，远处逐级降采样至 80 公里。按眼高 1.7 米估算，每 0.5° 取最高仰角。地形仅影响视图，未单独建模树木及建筑。精细瓦片不可用时使用 <a href="https://doi.org/10.7289/V5C8276M">NOAA ETOPO1</a> 约 1.8 km 网格估算，可能遗漏近山。自选点联网获取附近瓦片，轮廓缓存在本机。</details>
         </div>
 
         <div class="grid grid-4">
@@ -583,7 +613,7 @@
               <span id="valSqmLabel" class="mono">20.40 mag/arcsec²</span>
             </div>
             <div id="bortleBar" class="bortle-grid"></div>
-            <input id="sliderSqm" type="range" min="17.5" max="22.0" step="0.05" value="20.4" />
+            <input id="sliderSqm" type="range" min="16" max="22.0" step="0.01" value="20.4" />
             <div class="row-between" style="font-size:10px;color:var(--dim);">
               <span>17.5 市中心</span>
               <span id="bortleDesc">Bortle 4 · 乡村/郊区过渡</span>
@@ -597,7 +627,7 @@
               <span id="showerMetaVel" class="mono">V∞ = 35 km/s</span>
             </div>
             <div>
-              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">理论天顶每时出现率 (ZHR)</span><span id="valZhr" class="mono">150</span></div>
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">极大天顶每时出现率 (ZHR)</span><span id="valZhr" class="mono">150</span></div>
               <input id="sliderZhr" type="range" min="5" max="250" step="1" value="150" />
             </div>
             <div>
@@ -672,21 +702,26 @@ git push -u origin main</pre>
 
   <div id="toast"></div>
 
+  <script src="tz.js"></script>
+  <script src="astronomy.js"></script>
+  <script src="observation.js"></script>
+  <script src="terrain.js"></script>
+  <script src="data/horizons.js"></script>
   <script>
     // =========================================================================
     // 1. Grounded Astronomical Datasets & Offline China/Global Gazetteer
     // =========================================================================
     const METEOR_SHOWERS = [
-      { id: 'GEM', code: '004 GEM', name: '双子座流星雨 (Geminids)', peakM: 12, peakD: 14, zhr: 150, r: 2.2, rPre: 2.75, rPost: 2.00, ra: 112, dec: 33, vel: 35, magMin: -4, magMax: 6.5, tauPre: 2.2, tauPost: 1.0 },
-      { id: 'PER', code: '007 PER', name: '英仙座流星雨 (Perseids)', peakM: 8, peakD: 13, zhr: 100, r: 2.2, rPre: 2.55, rPost: 2.05, ra: 48, dec: 58, vel: 59, magMin: -4, magMax: 6.5, tauPre: 2.6, tauPost: 1.8 },
-      { id: 'QUA', code: '010 QUA', name: '象限仪座流星雨 (Quadrantids)', peakM: 1, peakD: 4, zhr: 80, r: 2.1, rPre: 2.70, rPost: 2.05, ra: 230, dec: 49, vel: 41, magMin: -4, magMax: 6.5, tauPre: 0.65, tauPost: 0.55 },
-      { id: 'ETA', code: '031 ETA', name: '宝瓶座η流星雨 (η-Aquariids)', peakM: 5, peakD: 6, zhr: 50, r: 2.4, rPre: 2.65, rPost: 2.25, ra: 338, dec: -1, vel: 66, magMin: -3, magMax: 6.5, tauPre: 3.2, tauPost: 3.5 },
-      { id: 'SDA', code: '005 SDA', name: '宝瓶座δ南流星雨 (S. δ-Aquariids)', peakM: 7, peakD: 31, zhr: 25, r: 2.5, rPre: 2.95, rPost: 2.35, ra: 340, dec: -16, vel: 41, magMin: -2, magMax: 6.5, tauPre: 3.4, tauPost: 3.8 },
-      { id: 'ORI', code: '008 ORI', name: '猎户座流星雨 (Orionids)', peakM: 10, peakD: 21, zhr: 20, r: 2.5, rPre: 2.75, rPost: 2.35, ra: 95, dec: 16, vel: 66, magMin: -3, magMax: 6.5, tauPre: 2.8, tauPost: 3.0 },
-      { id: 'LYR', code: '006 LYR', name: '天琴座流星雨 (April Lyrids)', peakM: 4, peakD: 22, zhr: 18, r: 2.1, rPre: 2.55, rPost: 2.00, ra: 271, dec: 34, vel: 49, magMin: -4, magMax: 6.5, tauPre: 1.1, tauPost: 1.0 },
-      { id: 'LEO', code: '013 LEO', name: '狮子座流星雨 (Leonids)', peakM: 11, peakD: 17, zhr: 15, r: 2.5, rPre: 2.75, rPost: 2.20, ra: 152, dec: 22, vel: 71, magMin: -4, magMax: 6.5, tauPre: 1.2, tauPost: 1.1 },
-      { id: 'URS', code: '015 URS', name: '小熊座流星雨 (Ursids)', peakM: 12, peakD: 22, zhr: 10, r: 3.0, rPre: 3.15, rPost: 2.75, ra: 217, dec: 76, vel: 33, magMin: -2, magMax: 6.5, tauPre: 0.9, tauPost: 0.9 },
-      { id: 'DRA', code: '009 DRA', name: '天龙座流星雨 (Draconids)', peakM: 10, peakD: 8, zhr: 5, r: 2.6, rPre: 2.85, rPost: 2.45, ra: 263, dec: 56, vel: 21, magMin: -2, magMax: 6.5, tauPre: 0.6, tauPost: 0.6 }
+      { id: 'GEM', code: '004 GEM', name: '双子座流星雨 (Geminids)', zhr: 150, r: 2.2, rPre: 2.75, rPost: 2.00, ra: 112, dec: 33, vel: 35, magMin: -4, magMax: 6.5, tauPre: 2.2, tauPost: 1.0 },
+      { id: 'PER', code: '007 PER', name: '英仙座流星雨 (Perseids)', zhr: 100, r: 2.2, rPre: 2.55, rPost: 2.05, ra: 48, dec: 58, vel: 59, magMin: -4, magMax: 6.5, tauPre: 2.6, tauPost: 1.8 },
+      { id: 'QUA', code: '010 QUA', name: '象限仪座流星雨 (Quadrantids)', zhr: 80, r: 2.1, rPre: 2.70, rPost: 2.05, ra: 230, dec: 49, vel: 41, magMin: -4, magMax: 6.5, tauPre: 0.65, tauPost: 0.55 },
+      { id: 'ETA', code: '031 ETA', name: '宝瓶座η流星雨 (η-Aquariids)', zhr: 50, r: 2.4, rPre: 2.65, rPost: 2.25, ra: 338, dec: -1, vel: 66, magMin: -3, magMax: 6.5, tauPre: 3.2, tauPost: 3.5 },
+      { id: 'SDA', code: '005 SDA', name: '宝瓶座δ南流星雨 (S. δ-Aquariids)', zhr: 25, r: 2.5, rPre: 2.95, rPost: 2.35, ra: 340, dec: -16, vel: 41, magMin: -2, magMax: 6.5, tauPre: 3.4, tauPost: 3.8 },
+      { id: 'ORI', code: '008 ORI', name: '猎户座流星雨 (Orionids)', zhr: 20, r: 2.5, rPre: 2.75, rPost: 2.35, ra: 95, dec: 16, vel: 66, magMin: -3, magMax: 6.5, tauPre: 2.8, tauPost: 3.0 },
+      { id: 'LYR', code: '006 LYR', name: '天琴座流星雨 (April Lyrids)', zhr: 18, r: 2.1, rPre: 2.55, rPost: 2.00, ra: 271, dec: 34, vel: 49, magMin: -4, magMax: 6.5, tauPre: 1.1, tauPost: 1.0 },
+      { id: 'LEO', code: '013 LEO', name: '狮子座流星雨 (Leonids)', zhr: 15, r: 2.5, rPre: 2.75, rPost: 2.20, ra: 152, dec: 22, vel: 71, magMin: -4, magMax: 6.5, tauPre: 1.2, tauPost: 1.1 },
+      { id: 'URS', code: '015 URS', name: '小熊座流星雨 (Ursids)', zhr: 10, r: 3.0, rPre: 3.15, rPost: 2.75, ra: 217, dec: 76, vel: 33, magMin: -2, magMax: 6.5, tauPre: 0.9, tauPost: 0.9 },
+      { id: 'DRA', code: '009 DRA', name: '天龙座流星雨 (Draconids)', zhr: 5, r: 2.6, rPre: 2.85, rPost: 2.45, ra: 263, dec: 56, vel: 21, magMin: -2, magMax: 6.5, tauPre: 0.6, tauPost: 0.6 }
     ];
 
     const CITIES = [
@@ -830,7 +865,47 @@ git push -u origin main</pre>
       return ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
     }
 
+    // Read grayscale SQM codes in strips to avoid a full RGBA canvas per atlas.
+    const atlases = [];
+    let manualSqm = false;
+    async function loadAtlas(name,west,north,scale) {
+      const img=new Image();
+      img.src='./data/'+name+'.png';
+      await img.decode();
+      const w=img.width,h=img.height, codes=new Uint8Array(w*h);
+      const strip=document.createElement('canvas');
+      strip.width=w; strip.height=128;
+      const ctx=strip.getContext('2d',{willReadFrequently:true});
+      for (let y=0;y<h;y+=128) {
+        const rows=Math.min(128,h-y);
+        ctx.drawImage(img,0,y,w,rows,0,0,w,rows);
+        const rgba=ctx.getImageData(0,0,w,rows).data;
+        for(let i=0;i<w*rows;i++) codes[y*w+i]=rgba[4*i];
+      }
+      atlases.push({west,north,scale,w,h,codes});
+      atlases.sort((a,b)=>b.scale-a.scale);
+      const value=atlasSqm(state.lat,state.lon);
+      if (!manualSqm && value!==null && !state.darkSpotActive) {
+        state.sqm=state.localAnchor.sqm=value;
+        document.getElementById('sliderSqm').value=value;
+        renderAll();
+      }
+      drawOfflineMap();
+    }
+
+    function atlasSqm(lat,lon) {
+      for (const a of atlases) {
+        const x=Math.floor((lon-a.west)*a.scale), y=Math.floor((a.north-lat)*a.scale);
+        if(x<0 || x>=a.w || y<0 || y>=a.h) continue;
+        const code=a.codes[y*a.w+x];
+        if(code) return Math.round((16+(code-1)*6/254)*100)/100;
+      }
+      return null;
+    }
     function estimateLocalSqm(lat, lon) {
+      const observed=atlasSqm(lat,lon);
+      if (observed!==null) return observed;
+
       let bAdded = 0;
       for (let i = 0; i < URBAN_DOMES.length; i++) {
         const [uLat, uLon, weight, coreR] = URBAN_DOMES[i];
@@ -848,8 +923,9 @@ git push -u origin main</pre>
         const dist = haversineKm(baseLat, baseLon, site.lat, site.lon);
         if (dist >= 8 && dist <= 100) {
           const brg = ((Math.atan2(site.lon - baseLon, site.lat - baseLat) * RAD) + 360) % 360;
-          if (!best || site.sqm > best.sqm) {
-            best = { name: site.name, lat: site.lat, lon: site.lon, sqm: site.sqm, distKm: Math.round(dist), dir: bearingNameZh(brg) };
+          const siteValue=atlasSqm(site.lat,site.lon) ?? site.sqm;
+          if (!best || siteValue > best.sqm) {
+            best = { name: site.name, lat: site.lat, lon: site.lon, sqm: siteValue, distKm: Math.round(dist), dir: bearingNameZh(brg) };
           }
         }
       }
@@ -857,12 +933,12 @@ git push -u origin main</pre>
         for (let b = 0; b < 360; b += 15) {
           const p = destPointKm(baseLat, baseLon, dist, b);
           const sqm = estimateLocalSqm(p.lat, p.lon);
-          if (!best || sqm > best.sqm + 0.08) {
+          if (!best || sqm > best.sqm) {
             best = {
               name: `${bearingNameZh(b)}方向 ${dist} km 暗空区`,
-              lat: Number(p.lat.toFixed(2)),
-              lon: Number(p.lon.toFixed(2)),
-              sqm: Math.max(sqm, Math.min(21.85, Number((baseSqm + 1.4).toFixed(2)))),
+              lat: Number(p.lat.toFixed(5)),
+              lon: Number(p.lon.toFixed(5)),
+              sqm: sqm,
               distKm: dist,
               dir: bearingNameZh(b)
             };
@@ -870,18 +946,6 @@ git push -u origin main</pre>
         }
       }
       return best;
-    }
-
-    function findNearestShower(dateObj) {
-      const doy = Math.floor((dateObj - new Date(dateObj.getFullYear(), 0, 0)) / 86400000);
-      let best = METEOR_SHOWERS[0], bestDiff = 999;
-      for (const sh of METEOR_SHOWERS) {
-        const peakDoy = Math.floor((new Date(dateObj.getFullYear(), sh.peakM - 1, sh.peakD) - new Date(dateObj.getFullYear(), 0, 0)) / 86400000);
-        let diff = Math.abs(peakDoy - doy);
-        if (diff > 182) diff = 365 - diff;
-        if (diff < bestDiff) { bestDiff = diff; best = sh; }
-      }
-      return { shower: best, daysDiff: bestDiff };
     }
 
     function showerActivityFactor(shower, deltaDays) {
@@ -904,15 +968,6 @@ git push -u origin main</pre>
         rVal = shower.rPost + (shower.r + 0.15 - shower.rPost) * relax;
       }
       return Math.max(1.75, Math.min(3.5, Number((rVal + shift).toFixed(2))));
-    }
-
-    function daysFromShowerPeak(dateObj, shower) {
-      const y = dateObj.getUTCFullYear();
-      const peakUtc = Date.UTC(y, shower.peakM - 1, shower.peakD, 0, 0, 0);
-      let diff = (dateObj.getTime() - peakUtc) / 86400000;
-      if (diff > 182) diff -= 365.25;
-      if (diff < -182) diff += 365.25;
-      return diff;
     }
 
     function julianDateFromUTC(dateObj) {
@@ -1018,12 +1073,6 @@ git push -u origin main</pre>
       return Math.min(ratio, 1.35);
     }
 
-    function makeDateFromLocal(dateStr, minutesFromNoon, lonDeg) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const tz = Math.round(lonDeg / 15);
-      return new Date(Date.UTC(y, m - 1, d, 12 - tz, 0, 0) + minutesFromNoon * 60000);
-    }
-
     function evaluateAtMoment(dateObj, shower, params) {
       const jd = julianDateFromUTC(dateObj);
       const sun = sunPosition(jd), moon = moonPosition(jd), apexEq = earthApexEquatorial(sun.L, jd);
@@ -1037,7 +1086,7 @@ git push -u origin main</pre>
       const moonIllum = ((1 + Math.cos(phaseAngle * DEG)) / 2) * 100;
       const moonSep = angularSepDeg(moonH.az, moonH.alt, radH.az, Math.max(0, radH.alt));
 
-      const deltaDays = typeof params.deltaDays === 'number' ? params.deltaDays : daysFromShowerPeak(dateObj, shower);
+      const deltaDays = daysFromShowerPeak(dateObj, shower);
       const rEff = dynamicPopulationIndex(shower, params.r, deltaDays, params.enableMassSeg !== false);
 
       let regime = 'dark';
@@ -1075,7 +1124,8 @@ git push -u origin main</pre>
       const kTwil = kLpMoon > 0 ? Math.min(1, kAllLight / kLpMoon) : 0;
 
       const kGeo = radH.alt > 0 ? Math.pow(Math.sin(radH.alt * DEG), params.gamma) : 0;
-      const hrShower = Math.max(0, params.zhr * kAllLight * kGeo);
+      const activeZhr=params.zhr*showerActivityFactor(shower,deltaDays);
+      const hrShower = Math.max(0, activeZhr * kAllLight * kGeo);
 
       const apexNorm = (1 + Math.sin(apexH.alt * DEG)) / 2;
       const zhrSpo = 3.5 + 11.5 * Math.pow(apexNorm, 1.6);
@@ -1086,7 +1136,7 @@ git push -u origin main</pre>
         jd, sunH, moonH, radH, apexH, phaseAngle, moonIllum, moonSep, regime, deltaDays, rEff,
         bLp, nelmLp, starsLp, rStarLp, invNelmLp, kLp,
         dBMoon, dBTwil, bTotal, sqmTotal, nelmTotal, starsTotal, rStarMoon, rStarTotal, kMoon, kTwil, kAllLight,
-        kGeo, zhrSpo, hrShower, hrSpo, hrObs: hrShower + hrSpo
+        kGeo, activeZhr, zhrSpo, hrShower, hrSpo, hrObs: hrShower + hrSpo
       };
     }
 
@@ -1109,7 +1159,7 @@ git push -u origin main</pre>
       kExt: 0.17,
       simSpeed: 40,
       simPaused: false,
-      showGrid: true,
+      showGrid: true, showMapLp: true,
       showHorizonMask: true,
       enableApex: true,
       enableMassSeg: true,
@@ -1533,6 +1583,14 @@ git push -u origin main</pre>
         ctx.stroke();
       }
 
+      const peak=peakTime(getShower(),selectedPeakYear());
+      const j=weekData.findIndex(p=>p.utcMs>=peak);
+      if(j>0) {
+        const x=xOf(j-1+(peak-weekData[j-1].utcMs)/(weekData[j].utcMs-weekData[j-1].utcMs));
+        ctx.strokeStyle='#ffc26d'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,pad.t+ch); ctx.stroke();
+        ctx.fillStyle='#ffc26d'; ctx.textAlign='center'; ctx.fillText('极大 '+clock.format(peak).slice(-5),x,pad.t+12);
+      }
       // Current date/time cursor
       const curUtc = makeDateFromLocal(state.dateStr, state.minutesFromNoon, state.lon).getTime();
       let bestIdx = -1, minDiff = 1e12;
@@ -1593,7 +1651,7 @@ git push -u origin main</pre>
           const w = m >= shower.magMin ? Math.pow(currentEval.rEff, m) : 0;
           bins.push({ m, w }); sumW += w;
         }
-        const scale = state.zhr * currentEval.kGeo * currentEval.kTwil;
+        const scale = currentEval.activeZhr * currentEval.kGeo * currentEval.kTwil;
         const maxV = Math.max(1, ...bins.map(b => sumW > 0 ? (scale * b.w) / sumW : 0));
         const bw = cw / bins.length;
         ctx.font = '10px ui-monospace, monospace';
@@ -1689,24 +1747,6 @@ git push -u origin main</pre>
       ctx.fillStyle = '#060a12';
       ctx.fillRect(0, 0, W, H);
 
-      // Real DEM topographic elevation relief (drawn cleanly from embedded SRTM/GMTED raster)
-      const cellPx = 10;
-      for (let py = 0; py < H; py += cellPx) {
-        const ll0 = mapUnproject(0, py + cellPx / 2, W, H);
-        for (let px = 0; px < W; px += cellPx) {
-          const ll = mapUnproject(px + cellPx / 2, py + cellPx / 2, W, H);
-          const z = sampleRealElevation(ll.lat, ll.lon);
-          if (z > 15) {
-            const norm = Math.min(1, Math.pow(z / 5200, 0.62));
-            const r = Math.round(16 + norm * 32);
-            const g = Math.round(23 + norm * 36);
-            const b = Math.round(35 + norm * 42);
-            ctx.fillStyle = `rgb(${r},${g},${b})`;
-            ctx.fillRect(px, py, cellPx + 0.5, cellPx + 0.5);
-          }
-        }
-      }
-
       // Lat/Lon graticule
       ctx.strokeStyle = 'rgba(255,255,255,0.045)';
       ctx.lineWidth = 1;
@@ -1765,8 +1805,8 @@ git push -u origin main</pre>
       if (state.showMapLp) {
         if (!window._lpOffCanvas) {
           window._lpOffCanvas = document.createElement('canvas');
-          window._lpOffCanvas.width = 140;
-          window._lpOffCanvas.height = 76;
+          window._lpOffCanvas.width = 480;
+          window._lpOffCanvas.height = 240;
         }
         const oc = window._lpOffCanvas;
         const octx = oc.getContext('2d');
@@ -1785,10 +1825,11 @@ git push -u origin main</pre>
         ];
         for (let py = 0; py < oh; py++) {
           const sy = ((py + 0.5) / oh) * H;
+          const lat=mapUnproject(0,sy,W,H).lat;
+          const dx=W/(ow*Math.min(W,H)*0.0145*state.mapView.zoom);
           for (let px = 0; px < ow; px++) {
-            const sx = ((px + 0.5) / ow) * W;
-            const ll = mapUnproject(sx, sy, W, H);
-            const sqm = estimateLocalSqm(ll.lat, ll.lon);
+            const sqm = atlasSqm(lat,state.mapView.lon+(px+0.5-ow/2)*dx);
+            if (sqm===null) continue;
             let r = 0, g = 0, b = 0, a = 0;
             if (sqm < 21.90) {
               let k = 0;
@@ -1854,12 +1895,6 @@ git push -u origin main</pre>
       domeStars.push({ az, alt, mag, tint, phase: Math.random() * Math.PI * 2 });
     }
 
-    const HORIZON_PROFILE = [];
-    for (let deg = 0; deg < 360; deg++) {
-      const r = deg * DEG;
-      HORIZON_PROFILE.push(Math.max(0.55, Math.min(1.45, 1 + 0.24 * Math.sin(r * 3 + 0.5) + 0.16 * Math.sin(r * 7 - 1.2) + 0.10 * Math.cos(r * 13 + 2.1))));
-    }
-
     function computeDirectionalLightDomes(obsLat, obsLon) {
       const domes = [];
       for (const [uLat, uLon, weight, coreR] of URBAN_DOMES) {
@@ -1893,102 +1928,73 @@ git push -u origin main</pre>
 
 
     // =========================================================================
-    // 6.8 Real Offline SRTM/GMTED DEM Terrain Obstruction Engine (Zero Network)
-    // =========================================================================
-    const REAL_DEM_BUNDLE = {"global":{"w":120,"h":54,"latMax":75,"latMin":-60,"lonMin":-180,"lonMax":180,"b64":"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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATRgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATJEkEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIwAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABRhYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAROw4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALDwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACw8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"cn":{"w":220,"h":108,"latMax":54,"latMin":18,"lonMin":73,"lonMax":146,"b64":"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"},"sites":[{"n":"北京","lat":39.9,"lon":116.4,"z":52,"p":"AgECAQEBBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIEAgQEBQUEBQQFBwQFAwICAwIBAgIC"},{"n":"怀柔喇叭沟门","lat":40.94,"lon":116.62,"z":499,"p":"Dw8PEhknHioeJCQgIDIyMjIyMjIyMi4uLi4uHBQTExMTExMTEwYJCAgLGhoaGhosLCxDQ1tbW1tbW084Li4gIDA0NDQ0ICAg"},{"n":"兴隆观测站","lat":40.39,"lon":117.58,"z":781,"p":"IiIVFRUVFRAHCAYJDg4OExMTExMTFBQUEBAJCAcECBISDw0NCAgJChgXCwYFAAcOCwgLBAMEAQAEAgYGEBMTExMiIiIiIiIi"},{"n":"上海","lat":31.23,"lon":121.47,"z":17,"p":"AAAAAAAAAAAAAAEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAcHBwcEAAAAAAAAAAAA"},{"n":"安吉天荒坪","lat":30.47,"lon":119.59,"z":857,"p":"AAAAABISEhISEhISEhAQEBAQEBAQEBAQCwQEAQkIAAEAEBAQEBAQEBAQEBAMCw4QCwsLCAAHAgYGCgQABQAAAAAABgoKCgQA"},{"n":"杭州","lat":30.27,"lon":120.15,"z":17,"p":"AAAAAAMAAQEBAQEAAAABAQEBAQEBAQEBAQAAAQEAAAQEBAQFAQQEAgUFBQYPDw8PDwUGCAgDBAQCAgMBAAECAgEBAQEBAAAA"},{"n":"成都","lat":30.57,"lon":104.07,"z":480,"p":"AAAAAQAAAAEBAgICAgIBAQEBAQIBAQIEBAMBAwIBAgMAAAAAAAAAAQEBAQAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"},{"n":"稻城无名山","lat":29.38,"lon":100.3,"z":4418,"p":"Cw0SDBMNEQ4WDw4MEBAJEBALAwIDAgAAAAAABwgGBQUGEBERESkpKSk0KiwsLD4+Li48PDw8PDw8PDweHhsbGxsbGxsbGxsb"},{"n":"冷湖赛什腾山","lat":38.61,"lon":93.9,"z":4208,"p":"NwAAAAAAAAAAAAAAAAMABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3Nzc3Nzc3Nzc3"},{"n":"茶卡盐湖","lat":36.75,"lon":99.08,"z":3063,"p":"CQkJDAwOCQ4LEBMPEhAODQwHBQMEBQIBAAAAAAAAAAEDBgMFBggHCQwMCwsMCgsICAcHCAcGBAYFBAkIBgQJBAYHBwYKBwYJ"},{"n":"拉萨","lat":29.65,"lon":91.17,"z":3659,"p":"Gx8nJzArMS02LBwVEA0DBgYLDBASEBARFRMYHiAiKh0kLyUpJSUoKCsrLy8vCwwWFhcQEQsLCQgGCxAZHBUTFhUVHB0dHRsY"},{"n":"阿里暗夜公园","lat":32.32,"lon":80.03,"z":4877,"p":"AgICAQMDAwMBAAAAAAMMDAgHEBUcHh4yMjIyMjExOjpeXl5eXmJiYmI8PCwsLCwsLBUVFRUVBQYGBwIFQkJCQkJCQkJCQkJC"},{"n":"纳木错","lat":30.72,"lon":90.96,"z":4781,"p":"AAEBAAIDBAMCAgICAwMEBAcEBQUJCgkMFQ4PERIRECIaGhUUFhAVERIRDgkICgcDAwAAAAAAAAAAAAAAAQABBAICAAECAQIB"},{"n":"丽江高美古","lat":26.7,"lon":100.03,"z":3103,"p":"GiAgICAgICAgICAgICAgOjo6Njo6Ojo6OjokJCQkJCQkJCQkKCgoKCgoKCgoKCgBAgUFBgYGAwMBAAIFARoaGhoaGhoaGhoa"},{"n":"明安图","lat":42.21,"lon":115.25,"z":1352,"p":"BAQDAgIBAAECAAAAAAAAAQIDBQgEBgYJDAwMBgsLCwUMERERDQ0JCQ8GBgIDAwQGBAYGBgcDAwYGCgoJCQgICQoKBgkJBgUE"},{"n":"乌鲁木齐","lat":43.82,"lon":87.62,"z":844,"p":"AAAAAAAAAAAAAwMDAwYNDQ0NDhQSGxsQEBAQEBAQERERERERERERCgcHCwYLDg4IBAQDAwUEBAIBAAAAAAAAAAAAAAAAAAAA"},{"n":"赛里木湖","lat":44.6,"lon":81.18,"z":2072,"p":"BQoICgwOEgwIBw0OBwcDBAEBAQMJDwsHBAMGBQkLDAoPFRIGBwsGBQkGCQUHCAoKCwkIAwcICAoICgwSCw4JDAoEBAECAwID"},{"n":"长白山","lat":42.01,"lon":128.05,"z":2158,"p":"FxQUHx0dOTk5IyMjHREYGA8dHRYWISwsLy8mLCoqKikpEBIKGxsVFRUqISEpKRYrLC4/Pz80NDQ0TFNTU1MvLy0hHBwuLCwX"},{"n":"深圳西涌","lat":22.48,"lon":114.55,"z":12,"p":"KioqKisqPDwpHiUlJSUXFxEREREREREREQMDBAQEBAQEBAQEBAQEAQEBAQEBAQENDRMTDw8PCgsLERYWFRUbEhIPCxAXKSkq"},{"n":"广州阿婆六","lat":23.75,"lon":113.86,"z":468,"p":"KSkpKQoCBgAAAwABAgMbGxsbHh4eHh8YFB0hIRgVGQwqKioqKioqKioqJlFRUVFRUXJycnJycmFhYVpdXV1dXVpaUlJSUSkp"},{"n":"重庆仙女山","lat":29.46,"lon":107.74,"z":1677,"p":"ICAgIAkKCAcJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAcKEy8vLy8nJycnJygoHR0hNzc3NzcUFCkg"},{"n":"黄山光明顶","lat":30.13,"lon":118.17,"z":1381,"p":"Ojo6Ojo6MDAwMAMAAAAAAAAAAAAAAAAACgoKCllZWVlZWVlZWVk3Nzc3Nzc3kJCQkJCQkJCQkJBzc3Nzc3Nzc3Nzc3Nzc3M6"},{"n":"东京","lat":35.68,"lon":139.77,"z":21,"p":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAICAgcAAAAAAQEBAQQDAgICAwIEAgICAgEAAAgICAgIAAAA"},{"n":"富士山五合目","lat":35.39,"lon":138.73,"z":2402,"p":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAPz8/Pz9hYWhoaHBweYmJiYqKcl9fX1hYRkZFHR0VFQ0AAAAAAAAAAAAAAAAAAAAAAAAA"}]};
-
-    function b64ToBytes(b64) {
-      const bin = atob(b64);
-      const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      return arr;
+    // Site-specific horizon profiles
+    const profiles = new Map(Object.entries(presetHorizons));
+    let horizon, terrainRequest, terrainDelay;
+    async function readTerrainTile(url, signal) {
+      const response = await fetch(url, {signal, cache:'force-cache', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw Error('Terrain unavailable');
+      const bitmap = await createImageBitmap(await response.blob(), {colorSpaceConversion:'none'});
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap,0,0);
+      bitmap.close();
+      return ctx.getImageData(0,0,256,256).data;
     }
 
-    const DEM_CN = { ...REAL_DEM_BUNDLE.cn, data: b64ToBytes(REAL_DEM_BUNDLE.cn.b64) };
-    const DEM_GL = { ...REAL_DEM_BUNDLE.global, data: b64ToBytes(REAL_DEM_BUNDLE.global.b64) };
-    const DEM_SITES = REAL_DEM_BUNDLE.sites.map(s => ({ ...s, prof: b64ToBytes(s.p) }));
-
-    function decodeDemElev(b) {
-      return b <= 160 ? b * 20.0 : 3200.0 + (b - 160) * 60.0;
-    }
-
-    function sampleDemGrid(grid, lat, lon) {
-      const u = (lon - grid.lonMin) / (grid.lonMax - grid.lonMin) * (grid.w - 1);
-      const v = (grid.latMax - lat) / (grid.latMax - grid.latMin) * (grid.h - 1);
-      if (u < 0 || u > grid.w - 1 || v < 0 || v > grid.h - 1) return null;
-      const x0 = Math.floor(u), y0 = Math.floor(v);
-      const x1 = Math.min(grid.w - 1, x0 + 1), y1 = Math.min(grid.h - 1, y0 + 1);
-      const fx = u - x0, fy = v - y0;
-      const z00 = decodeDemElev(grid.data[y0 * grid.w + x0]);
-      const z10 = decodeDemElev(grid.data[y0 * grid.w + x1]);
-      const z01 = decodeDemElev(grid.data[y1 * grid.w + x0]);
-      const z11 = decodeDemElev(grid.data[y1 * grid.w + x1]);
-      return (z00 * (1 - fx) + z10 * fx) * (1 - fy) + (z01 * (1 - fx) + z11 * fx) * fy;
-    }
-
-    function sampleRealElevation(lat, lon) {
-      const cnZ = sampleDemGrid(DEM_CN, lat, lon);
-      if (cnZ !== null) return cnZ;
-      const glZ = sampleDemGrid(DEM_GL, lat, lon);
-      return glZ !== null ? glZ : 0;
-    }
-
-    let cachedHorizon = { key: '', elevM: 0, maxDeg: 0, maxAz: 0, source: 'DEM', deg360: new Float32Array(360) };
-
-    function getRealHorizonProfile(lat, lon) {
-      const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
-      if (cachedHorizon.key === key) return cachedHorizon;
-
-      const prof72 = new Float32Array(72);
-      let elevM = sampleRealElevation(lat, lon);
-      let source = 'SRTM/GMTED 离线 DEM';
-
-      // Check if within 12 km of a precomputed 500m SRTM flagship profile
-      let bestSite = null, bestKm = 12.0;
-      for (const s of DEM_SITES) {
-        const dKm = haversineKm(lat, lon, s.lat, s.lon);
-        if (dKm < bestKm) { bestKm = dKm; bestSite = s; }
+    function selectTerrain() {
+      const {lat,lon,showHorizonMask} = state;
+      const key = [lat,lon].join(',');
+      if (horizon?.key === key && horizon.enabled === showHorizonMask) return;
+      clearTimeout(terrainDelay);
+      terrainRequest?.abort();
+      const status = document.getElementById('terrainStatus');
+      const current = horizon = {key,enabled:showHorizonMask,angles:null};
+      if (!showHorizonMask) { status.textContent='地形遮挡已关闭'; return; }
+      function display({elevM,angles},label="精细地形") {
+        const peak = Math.max(...angles);
+        const az = angles.indexOf(peak)/2;
+        const blocked = angles.reduce((sum,a)=>sum+Math.sin(a*DEG),0)/angles.length;
+        current.angles=angles;
+        status.textContent = `${label} · 海拔约 ${elevM} m · 天空遮挡 ${(blocked*100).toFixed(1)}% · 最高 ${peak.toFixed(1)}°` +
+          (peak>0 ? `（${bearingNameZh(az)} ${az}°）` : '');
       }
+      if (profiles.has(key)) return display(profiles.get(key));
+      try {
+        const cached = JSON.parse(localStorage.getItem('ridge1:'+key));
+        if (cached?.angles?.length===720) return display(cached);
+      } catch {}
+      status.textContent='正在获取周边地形，暂显示水平地平线…';
+      terrainDelay=setTimeout(async()=>{
+        const request = terrainRequest = new AbortController();
+        let detailed=false;
+        const backup=regionalTerrain(lat,lon).then(profile=>{
+          if (horizon===current && !detailed) display(profile,'区域地形 · 正在细化');
+          return profile;
+        }).catch(()=>null);
+        const timeout = setTimeout(()=>request.abort(),30000);
+        try {
+          const profile=await terrainProfile(lat,lon,readTerrainTile,request.signal);
+          if (horizon!==current) return;
+          detailed=true;
+          profiles.set(key,profile);
+          display(profile);
+          try { localStorage.setItem('ridge1:'+key, JSON.stringify(profile)); } catch {}
+        } catch {
+          request.abort();
+          const regional=await backup;
+          if (horizon!==current) return;
+          if (regional) display(regional,'备用地形 · 约 1.8 km');
+          else status.textContent='该点高程暂不可用，当前为水平地平线。重新勾选可重试。';
+        } finally { clearTimeout(timeout); }
+      },350);
+    }
 
-      if (bestSite) {
-        elevM = bestSite.z;
-        source = `SRTM 500m (${bestSite.n})`;
-        for (let i = 0; i < 72; i++) prof72[i] = bestSite.prof[i] / 5.0;
-      } else {
-        // Real-time 360-deg raycasting on embedded real DEM raster with Earth curvature + refraction (R_eff = 7323 km)
-        const cosLat = Math.max(0.15, Math.cos(lat * DEG));
-        const distsKm = [5, 10, 18, 28, 40, 55, 72, 92, 115];
-        for (let i = 0; i < 72; i++) {
-          const azRad = i * 5 * DEG;
-          const dLatU = Math.cos(azRad) / 111.32;
-          const dLonU = Math.sin(azRad) / (111.32 * cosLat);
-          let maxAng = 0;
-          for (const d of distsKm) {
-            const z = sampleRealElevation(lat + dLatU * d, lon + dLonU * d);
-            const curvM = (d * d) / (2.0 * 7323.0) * 1000.0;
-            const dh = (z - (elevM + 2.0)) - curvM;
-            const ang = Math.atan2(dh, d * 1000.0) * RAD;
-            if (ang > maxAng) maxAng = ang;
-          }
-          prof72[i] = Math.min(45, Math.max(0, maxAng));
-        }
-      }
-
-      // Smoothly interpolate 72 azimuths (5-deg steps) to 360-deg array
-      const deg360 = new Float32Array(360);
-      let maxDeg = 0, maxAz = 0;
-      for (let d = 0; d < 360; d++) {
-        const f = d / 5.0;
-        const i0 = Math.floor(f) % 72;
-        const i1 = (i0 + 1) % 72;
-        const t = f - Math.floor(f);
-        const val = prof72[i0] * (1 - t) + prof72[i1] * t;
-        deg360[d] = val;
-        if (val > maxDeg) { maxDeg = val; maxAz = d; }
-      }
-
-      cachedHorizon = { key, elevM: Math.round(elevM), maxDeg, maxAz, source, deg360 };
-      return cachedHorizon;
+    function aboveTerrain(point) {
+      if (!horizon.angles) return true;
+      const f=(point.az*2+720)%720, i=Math.floor(f), t=f-i;
+      return point.alt > horizon.angles[i]*(1-t)+horizon.angles[(i+1)%720]*t;
     }
 
     let fisheyeMeteors = [], lastAnimTs = performance.now(), spawnAcc = 0;
@@ -2061,7 +2067,7 @@ git push -u origin main</pre>
         }
 
         // Moonlight halo
-        if (currentEval.moonH.alt > 0 && currentEval.regime !== 'day') {
+        if (aboveTerrain(currentEval.moonH) && currentEval.moonH.alt > 0 && currentEval.regime !== 'day') {
           const mp = horizToFisheye(currentEval.moonH.az, currentEval.moonH.alt, cx, cy, R);
           const il = currentEval.moonIllum / 100;
           const haloR = R * (0.28 + il * 0.55);
@@ -2079,7 +2085,7 @@ git push -u origin main</pre>
             const s = domeStars[i];
             const extLoss = s.alt < 30 ? Math.pow((30 - s.alt) / 30, 1.5) * (0.55 + lp * 0.85) : 0;
             const localLm = currentEval.nelmTotal - extLoss;
-            if (s.mag > localLm) continue;
+            if (s.mag > localLm || !aboveTerrain(s)) continue;
             renderedStars++;
             if (s.mag > faintest) faintest = s.mag;
             const p = horizToFisheye(s.az, s.alt, cx, cy, R);
@@ -2100,12 +2106,12 @@ git push -u origin main</pre>
         }
 
         // Moon & Radiant markers
-        if (currentEval.moonH.alt > 0) {
+        if (aboveTerrain(currentEval.moonH) && currentEval.moonH.alt > 0) {
           const mp = horizToFisheye(currentEval.moonH.az, currentEval.moonH.alt, cx, cy, R);
           ctx.fillStyle = '#f5ebd6'; ctx.beginPath(); ctx.arc(mp.x, mp.y, 4.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#c084fc'; ctx.font = '10px ui-monospace, monospace'; ctx.fillText('Moon', mp.x + 8, mp.y + 3);
         }
-        if (currentEval.radH.alt > 0) {
+        if (aboveTerrain(currentEval.radH) && currentEval.radH.alt > 0) {
           const rp = horizToFisheye(currentEval.radH.az, currentEval.radH.alt, cx, cy, R);
           ctx.strokeStyle = 'rgba(122,162,247,0.85)'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.arc(rp.x, rp.y, 7, 0, Math.PI * 2);
@@ -2146,48 +2152,24 @@ git push -u origin main</pre>
           ctx.lineTo(pH.x, pH.y); ctx.stroke(); ctx.globalAlpha = 1;
         }
 
-        // Visual-only 360° real DEM terrain obstruction silhouette (zero impact on HR numbers)
-        const realHor = getRealHorizonProfile(state.lat, state.lon);
-        if (state.showHorizonMask) {
-          // Fill obstructed mountain zone with distinct dark basalt-slate shade so it never blends into pure black sky
-          ctx.save();
+        // Opaque foreground clips the visible portion of meteor trails.
+        if (horizon.angles) {
           ctx.beginPath();
-          ctx.arc(cx, cy, R + 1, 0, Math.PI * 2, false);
-          for (let deg = 360; deg >= 0; deg -= 2) {
-            const altDeg = Math.max(0.8, realHor.deg360[deg % 360]);
-            const pt = horizToFisheye(deg, altDeg, cx, cy, R);
-            if (deg === 360) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          for (let i=0;i<720;i++) {
+            const p=horizToFisheye(i/2,horizon.angles[i],cx,cy,R);
+            if (!i) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
           }
           ctx.closePath();
-          ctx.fillStyle = 'rgba(22, 30, 44, 0.94)';
+          ctx.strokeStyle='#91aec8'; ctx.lineWidth=1.6; ctx.stroke();
+          ctx.moveTo(cx+R+1,cy);
+          ctx.arc(cx,cy,R+1,0,Math.PI*2);
+          ctx.fillStyle='#161e2c';
           ctx.fill('evenodd');
-          ctx.restore();
-
-          // Crisp luminous ridgeline contour
-          ctx.beginPath();
-          for (let deg = 0; deg <= 360; deg += 2) {
-            const altDeg = Math.max(0.8, realHor.deg360[deg % 360]);
-            const pt = horizToFisheye(deg, altDeg, cx, cy, R);
-            if (deg === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = 'rgba(148, 184, 218, 0.85)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-
-          // Label highest real DEM ridge direction
-          const pkAlt = Math.min(80, Math.max(8, realHor.maxDeg + 5.5));
-          const pk = horizToFisheye(realHor.maxAz, pkAlt, cx, cy, R);
-          ctx.fillStyle = 'rgba(203, 213, 225, 0.9)';
-          ctx.font = '10px ui-monospace, monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(realHor.maxDeg >= 2.0 ? `真实山脊 ${realHor.maxDeg.toFixed(1)}°` : `平原地平 ${realHor.maxDeg.toFixed(1)}°`, pk.x, pk.y);
         }
-
         ctx.restore();
 
         const telEl = document.getElementById('fisheyeTelemetry');
-        if (telEl) telEl.textContent = `实绘星点 ${renderedStars} 颗 (${renderedStars > 0 ? '+' + faintest.toFixed(1) + '等' : '--'}) · 海拔 ${realHor.elevM}m · 地形遮挡最高 ${realHor.maxDeg.toFixed(1)}° (${realHor.maxAz}°)`;
+        if (telEl) telEl.textContent = `实绘星点 ${renderedStars} 颗 (${renderedStars > 0 ? '+' + faintest.toFixed(1) + '等' : '--'})`;
 
         ctx.strokeStyle = '#2d3342'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
@@ -2201,7 +2183,17 @@ git push -u origin main</pre>
     // =========================================================================
     // 7. Render All
     // =========================================================================
+    function selectedPeakYear() {
+      const year=Number(state.dateStr.slice(0,4));
+      // The January Quadrantid week can begin in the previous December.
+      return getShower().id==='QUA' && state.dateStr.slice(5)>='12-27' ? year+1 : year;
+    }
+
     function renderAll() {
+      const changed=selectZone(state.lat,state.lon);
+      if (state.timeMode==='peak') setObservation(peakTime(getShower(),selectedPeakYear()));
+      else if (changed && state.timeMode==='now') setObservation(Date.now());
+      selectTerrain();
       const shower = getShower();
       const params = {
         lat: state.lat, lon: state.lon, sqm: state.sqm,
@@ -2221,8 +2213,12 @@ git push -u origin main</pre>
       }
 
       // 1-week continuous series (Peak -4d to Peak +3d)
-      const refYear = parseInt(state.dateStr.slice(0, 4), 10) || new Date().getFullYear();
-      const peakEveningUtc = new Date(Date.UTC(refYear, shower.peakM - 1, shower.peakD - 1, 12, 0, 0));
+      const refYear = selectedPeakYear();
+      const peak=peakTime(shower,refYear);
+      const peakEveningUtc=new Date(observingTime(peak).dateStr+'T12:00:00Z');
+      document.getElementById('peakLocal').textContent='预计极大 '+clock.format(peak);
+      document.getElementById('zoneLabel').textContent='观测地时区 '+zone;
+      document.getElementById('peakUtc').textContent=new Date(peak).toISOString().slice(0,16).replace('T',' ')+' UTC · 太阳黄经 '+peakLongitudes[shower.id]+'° (J2000)';
       weekData = [];
       for (let off = -4; off <= 3; off++) {
         const dObj = new Date(peakEveningUtc.getTime() + off * 86400000);
@@ -2232,14 +2228,14 @@ git push -u origin main</pre>
         for (let hr = 0; hr <= stepCount; hr++) {
           const minsFromNoon = hr * 60;
           const dt = makeDateFromLocal(ds, minsFromNoon, state.lon);
-          const fracDays = off + (hr - 12) / 24;
+          const fracDays = (dt.getTime()-peak)/86400000;
           const dayZhr = state.zhr * showerActivityFactor(shower, fracDays);
-          const ev = evaluateAtMoment(dt, shower, { ...params, zhr: dayZhr, deltaDays: fracDays });
+          const ev = evaluateAtMoment(dt, shower, params);
           const tf = formatMinutesFromNoon(minsFromNoon);
           weekData.push({
-            dateStr: ds, minsFromNoon: Math.min(1430, minsFromNoon), utcMs: dt.getTime(), dayZhr, ev,
-            axisTick: hr === 12 ? `${mdLabel}${off === 0 ? ' 极大' : (off > 0 ? ' +' + off + 'd' : ' ' + off + 'd')}` : '',
-            tooltipTitle: `${ds} ${tf.full} (${off === 0 ? '极大夜' : (off > 0 ? '极大+' + off + '天' : '极大' + off + '天')})`
+            dateStr: ds, minsFromNoon: minsFromNoon, utcMs: dt.getTime(), dayZhr, ev,
+            axisTick: hr === 12 ? `${mdLabel}${off === 0 ? ' 峰值日' : (off > 0 ? ' +' + off + 'd' : ' ' + off + 'd')}` : '',
+            tooltipTitle: `${ds} ${tf.full} (${off === 0 ? '极大所在观测日' : (off > 0 ? '极大+' + off + '天' : '极大' + off + '天')})`
           });
         }
       }
@@ -2344,9 +2340,11 @@ git push -u origin main</pre>
     }
 
     function applyPickedLocation(lat, lon, labelName, customSqm = null) {
-      const estSqm = customSqm !== null ? customSqm : estimateLocalSqm(lat, lon);
-      state.lat = Number(lat.toFixed(2));
-      state.lon = Number(lon.toFixed(2));
+      locationRequest++;
+      manualSqm=false;
+      state.lat = Number(lat.toFixed(5));
+      state.lon = Number(lon.toFixed(5));
+      const estSqm = atlasSqm(state.lat,state.lon) ?? customSqm ?? estimateLocalSqm(state.lat,state.lon);
       state.sqm = estSqm;
       state.darkSpotActive = false;
       state.localAnchor = { lat: state.lat, lon: state.lon, sqm: estSqm, label: labelName };
@@ -2371,12 +2369,13 @@ git push -u origin main</pre>
       }
       box.innerHTML = '';
       matches.forEach(([name, alias, lat, lon, sqm]) => {
+        sqm=atlasSqm(lat,lon) ?? sqm;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'search-item';
         btn.innerHTML = `<div style="font-size:12px;">${name}</div><div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px;">${alias.split(' ')[0]} · ${lat}°, ${lon}° · SQM ${sqm.toFixed(1)}</div>`;
         btn.addEventListener('click', () => {
-          state.mapView.lat = lat; state.mapView.lon = lon; state.mapView.zoom = Math.max(state.mapView.zoom, 2.2);
+          state.mapView.lat = lat; state.mapView.lon = lon; state.mapView.zoom = Math.max(state.mapView.zoom, 24);
           applyPickedLocation(lat, lon, name, sqm);
           box.classList.add('hidden');
           showToast(`已切换观测点至 ${name}`);
@@ -2385,44 +2384,48 @@ git push -u origin main</pre>
       });
     }
 
+    let locationRequest=0;
     function requestDeviceLocation() {
+      const id=++locationRequest;
       const statusEl = document.getElementById('geoStatus');
       if (!navigator.geolocation) { statusEl.textContent = '不支持自动定位 · 可手动/地图选点'; return; }
       statusEl.textContent = '本地定位中…';
       navigator.geolocation.getCurrentPosition(
         pos => {
-          const lat = Number(pos.coords.latitude.toFixed(2)), lon = Number(pos.coords.longitude.toFixed(2));
+          if (id!==locationRequest) return;
+          const lat = Number(pos.coords.latitude.toFixed(5)), lon = Number(pos.coords.longitude.toFixed(5));
           CITIES[0].lat = lat; CITIES[0].lon = lon; CITIES[0].sqm = estimateLocalSqm(lat, lon);
           state.cityId = 'auto'; document.getElementById('citySelect').value = 'auto';
           state.mapView.lat = lat; state.mapView.lon = lon;
           applyPickedLocation(lat, lon, '本地', CITIES[0].sqm);
         },
         () => {
+          if (id!==locationRequest) return;
           statusEl.textContent = '定位不可用 · 可手动/地图选点';
           state.localAnchor = { lat: state.lat, lon: state.lon, sqm: state.sqm, label: '本地默认' };
           updateDarkSpotButtonUI();
           renderAll();
         },
-        { enableHighAccuracy: false, timeout: 4000, maximumAge: 600000 }
+        { enableHighAccuracy: true, timeout: 4000, maximumAge: 600000 }
       );
     }
 
-    function applyDeviceClockAndNearestShower() {
-      const now = new Date();
-      const hh = now.getHours(), mm = now.getMinutes();
-      const baseDay = new Date(now.getTime());
-      if (hh < 12) baseDay.setDate(baseDay.getDate() - 1);
-      state.dateStr = `${baseDay.getFullYear()}-${String(baseDay.getMonth() + 1).padStart(2, '0')}-${String(baseDay.getDate()).padStart(2, '0')}`;
-      state.minutesFromNoon = hh >= 12 ? (hh - 12) * 60 + mm : (hh + 12) * 60 + mm;
-      document.getElementById('inputDate').value = state.dateStr;
+    function setObservation(ms) {
+      Object.assign(state,observingTime(ms));
+      document.getElementById('inputDate').value=state.dateStr;
       syncTimeInputs();
-
-      const { shower, daysDiff } = findNearestShower(now);
+    }
+    function applyDeviceClockAndNearestShower() {
+      const now=new Date();
+      selectZone(state.lat,state.lon);
+      state.timeMode='now';
+      setObservation(+now);
+      const { shower } = findNearestShower(now);
       state.showerId = shower.id; state.zhr = shower.zhr; state.r = shower.r;
       document.getElementById('showerSelect').value = shower.id;
       document.getElementById('sliderZhr').value = shower.zhr;
       document.getElementById('sliderR').value = shower.r;
-      document.getElementById('showerAutoTag').textContent = daysDiff === 0 ? '自动匹配 · 今夜极大' : `自动匹配 · 距极大 ${daysDiff} 天`;
+      document.getElementById('showerAutoTag').textContent = '自动匹配';
     }
 
     function wireCanvasChartInteraction(canvasId, tooltipId, getDataArr, onPick, drawFn, fmtTooltip) {
@@ -2478,7 +2481,7 @@ git push -u origin main</pre>
       BORTLE_LEVELS.forEach(b => {
         const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.cls = b.cls;
         btn.className = 'bortle-chip mono'; btn.textContent = b.cls; btn.title = `Bortle ${b.cls}: ${b.name}`;
-        btn.addEventListener('click', () => { state.sqm = b.sqm; document.getElementById('sliderSqm').value = b.sqm; renderAll(); });
+        btn.addEventListener('click', () => { manualSqm=true; state.sqm = b.sqm; document.getElementById('sliderSqm').value = b.sqm; renderAll(); });
         bBar.appendChild(btn);
       });
 
@@ -2487,6 +2490,7 @@ git push -u origin main</pre>
           state.localAnchor = { lat: state.lat, lon: state.lon, sqm: state.sqm, label: '本地' };
           const spot = findDarkestWithin100Km(state.localAnchor.lat, state.localAnchor.lon, state.localAnchor.sqm);
           if (!spot) return;
+          locationRequest++;
           state.darkSpotActive = true; state.lat = spot.lat; state.lon = spot.lon; state.sqm = spot.sqm;
           document.getElementById('inputLat').value = state.lat; document.getElementById('inputLon').value = state.lon; document.getElementById('sliderSqm').value = state.sqm;
           document.getElementById('geoStatus').textContent = `暗空点 · ${spot.distKm} km`;
@@ -2507,22 +2511,25 @@ git push -u origin main</pre>
         const willOpen = open !== null ? open : d.classList.contains('hidden');
         d.classList.toggle('hidden', !willOpen);
         b.classList.toggle('btn-active', willOpen);
-        if (willOpen) { state.mapView.lat = state.lat; state.mapView.lon = state.lon; state.mapView.zoom = Math.max(1.4, state.mapView.zoom); drawOfflineMap(); }
+        if (willOpen) { state.mapView.lat = state.lat; state.mapView.lon = state.lon; state.mapView.zoom = Math.max(12, state.mapView.zoom); drawOfflineMap(); }
       };
       document.getElementById('btnToggleMap').addEventListener('click', () => toggleMap());
       document.getElementById('btnCloseMap').addEventListener('click', () => toggleMap(false));
       document.getElementById('btnPlaceSearch').addEventListener('click', runOfflineSearch);
       document.getElementById('placeSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runOfflineSearch(); } });
-      document.getElementById('btnMapZoomIn').addEventListener('click', () => { state.mapView.zoom = Math.min(8, state.mapView.zoom * 1.4); drawOfflineMap(); });
+      document.getElementById('btnMapZoomIn').addEventListener('click', () => { state.mapView.zoom = Math.min(1024, state.mapView.zoom * 1.4); drawOfflineMap(); });
       document.getElementById('btnMapZoomOut').addEventListener('click', () => { state.mapView.zoom = Math.max(0.5, state.mapView.zoom / 1.4); drawOfflineMap(); });
 
       const mapCv = document.getElementById('offlineMapCanvas');
       let dragging = false, moved = false, dragStart = null;
-      mapCv.addEventListener('mousedown', e => { dragging = true; moved = false; dragStart = { x: e.clientX, y: e.clientY, lat: state.mapView.lat, lon: state.mapView.lon }; });
-      window.addEventListener('mousemove', e => {
+      mapCv.style.touchAction='none';
+      mapCv.addEventListener('pointercancel', () => { dragging=false; });
+      mapCv.addEventListener('pointerdown', e => { dragging = true; moved = false; dragStart = { x: e.clientX, y: e.clientY, lat: state.mapView.lat, lon: state.mapView.lon }; });
+      window.addEventListener('pointermove', e => {
         if (!dragging || !dragStart) return;
         const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
         if (Math.hypot(dx, dy) > 4) moved = true;
+        if (!moved) return;
         const rect = mapCv.getBoundingClientRect();
         const pxPerDeg = Math.min(rect.width, rect.height) * 0.0145 * state.mapView.zoom;
         const startMerc = latToMerc(dragStart.lat);
@@ -2535,13 +2542,12 @@ git push -u origin main</pre>
         const rect = mapCv.getBoundingClientRect();
         const ll = mapUnproject(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
         const hSqm = estimateLocalSqm(ll.lat, ll.lon);
-        const hElev = Math.round(sampleRealElevation(ll.lat, ll.lon));
         let hB = 1, md = 99;
         for (const b of BORTLE_LEVELS) { const d = Math.abs(b.sqm - hSqm); if (d < md) { md = d; hB = b.cls; } }
         const st = document.getElementById('mapPickerStatus');
-        if (st) st.textContent = `${ll.lat.toFixed(2)}°N, ${ll.lon.toFixed(2)}°E · SQM ${hSqm.toFixed(2)} (Bortle ${hB}) · 海拔 ${hElev}m · 点击选点`;
+        if (st) st.textContent = `${ll.lat.toFixed(5)}°N, ${ll.lon.toFixed(5)}°E · SQM ${hSqm.toFixed(2)} (Bortle ${hB}) · 点击选点`;
       });
-      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('pointerup', () => { dragging = false; });
       mapCv.addEventListener('click', e => {
         if (moved) return;
         const rect = mapCv.getBoundingClientRect();
@@ -2550,27 +2556,26 @@ git push -u origin main</pre>
       });
       mapCv.addEventListener('wheel', e => {
         e.preventDefault();
-        state.mapView.zoom = Math.max(0.5, Math.min(8, state.mapView.zoom * (e.deltaY < 0 ? 1.2 : 0.83)));
+        state.mapView.zoom = Math.max(0.5, Math.min(1024, state.mapView.zoom * (e.deltaY < 0 ? 1.2 : 0.83)));
         drawOfflineMap();
       }, { passive: false });
 
       // Coordinates, Date, Time
-      document.getElementById('inputLat').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { state.lat = Math.max(-89, Math.min(89, v)); renderAll(); } });
-      document.getElementById('inputLon').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { state.lon = Math.max(-180, Math.min(180, v)); renderAll(); } });
-      document.getElementById('inputDate').addEventListener('change', e => { if (e.target.value) { state.dateStr = e.target.value; renderAll(); } });
+      document.getElementById('inputLat').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { applyPickedLocation(Math.max(-89,Math.min(89,v)),state.lon,'坐标选点'); } });
+      document.getElementById('inputLon').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { applyPickedLocation(state.lat,Math.max(-180,Math.min(180,v)),'坐标选点'); } });
+      document.getElementById('inputDate').addEventListener('change', e => { if (e.target.value) { state.timeMode='manual'; state.dateStr = e.target.value; renderAll(); } });
       document.getElementById('inputTime').addEventListener('change', e => {
         if (!e.target.value) return;
-        const [hh, mm] = e.target.value.split(':').map(Number);
+        state.timeMode='manual'; const [hh, mm] = e.target.value.split(':').map(Number);
         state.minutesFromNoon = hh >= 12 ? (hh - 12) * 60 + mm : (hh + 12) * 60 + mm;
         document.getElementById('sliderTimeMin').value = state.minutesFromNoon; renderAll();
       });
-      document.getElementById('sliderTimeMin').addEventListener('input', e => { state.minutesFromNoon = parseInt(e.target.value, 10); syncTimeInputs(); renderAll(); });
-      document.getElementById('btnNow').addEventListener('click', () => { applyDeviceClockAndNearestShower(); renderAll(); showToast('已同步设备时间并匹配临近流星雨'); });
+      document.getElementById('sliderTimeMin').addEventListener('input', e => { state.timeMode='manual'; state.minutesFromNoon = parseInt(e.target.value, 10); syncTimeInputs(); renderAll(); });
+      document.getElementById('btnNow').addEventListener('click', () => { applyDeviceClockAndNearestShower(); renderAll(); showToast('已同步观测地时间并匹配临近流星雨'); });
       document.getElementById('btnPeakDate').addEventListener('click', () => {
-        const sh = getShower(), yr = new Date().getFullYear();
-        state.dateStr = `${yr}-${String(sh.peakM).padStart(2, '0')}-${String(sh.peakD).padStart(2, '0')}`;
-        state.minutesFromNoon = 840; document.getElementById('inputDate').value = state.dateStr; syncTimeInputs(); renderAll();
-        showToast(`已切换至 ${sh.name} 极大夜`);
+        state.timeMode='peak';
+        renderAll();
+        showToast('已定位至观测地的预计极大时刻');
       });
       document.getElementById('btnLocate').addEventListener('click', requestDeviceLocation);
 
@@ -2579,7 +2584,7 @@ git push -u origin main</pre>
 
       document.getElementById('simSpeed').addEventListener('change', e => { state.simSpeed = parseInt(e.target.value, 10); });
       document.getElementById('chkGrid').addEventListener('change', e => { state.showGrid = e.target.checked; });
-      document.getElementById('chkHorizon').addEventListener('change', e => { state.showHorizonMask = e.target.checked; });
+      document.getElementById('chkHorizon').addEventListener('change', e => { state.showHorizonMask = e.target.checked; selectTerrain(); });
       document.getElementById('chkMapLp').addEventListener('change', e => { state.showMapLp = e.target.checked; drawOfflineMap(); });
       document.getElementById('chkApex').addEventListener('change', e => { state.enableApex = e.target.checked; renderAll(); });
       document.getElementById('chkMassSeg').addEventListener('change', e => { state.enableMassSeg = e.target.checked; renderAll(); });
@@ -2598,7 +2603,7 @@ git push -u origin main</pre>
       // Interactive tooltips & click-to-jump on both Canvas charts
       wireCanvasChartInteraction(
         'timelineCanvas', 'timelineTooltip', () => series24h,
-        idx => { state.minutesFromNoon = idx * 30; syncTimeInputs(); renderAll(); },
+        idx => { state.timeMode='manual'; state.minutesFromNoon = idx * 30; syncTimeInputs(); renderAll(); },
         draw24hChart,
         idx => {
           const pt = series24h[idx];
@@ -2613,7 +2618,7 @@ git push -u origin main</pre>
         'weekCanvas', 'weekTooltip', () => weekData,
         idx => {
           const pt = weekData[idx];
-          state.dateStr = pt.dateStr; state.minutesFromNoon = pt.minsFromNoon;
+          state.timeMode='manual'; state.dateStr = pt.dateStr; state.minutesFromNoon = pt.minsFromNoon;
           document.getElementById('inputDate').value = state.dateStr; syncTimeInputs(); renderAll();
           showToast(`已定位至 ${pt.tooltipTitle}`);
         },
@@ -2633,7 +2638,7 @@ git push -u origin main</pre>
         if (!currentEval) return;
         const blob = new Blob([JSON.stringify({
           project: 'MeteorWhisper', location: { lat: state.lat, lon: state.lon, sqm: state.sqm },
-          date: state.dateStr, shower: getShower(),
+          date: state.dateStr, timeZone:zone, peakUTC:new Date(peakTime(getShower(),selectedPeakYear())).toISOString(), shower: getShower(),
           snapshot: { time: formatMinutesFromNoon(state.minutesFromNoon).full, hr_obs: Number(currentEval.hrObs.toFixed(2)), nelm: Number(currentEval.nelmTotal.toFixed(2)), stars: Math.round(currentEval.starsTotal) },
           forecast_24h: series24h.map((p, i) => ({ time: formatMinutesFromNoon(i * 30).full, regime: p.regime, hr: Number(p.hrObs.toFixed(2)), rad_alt: Number(Math.max(0, p.radH.alt).toFixed(1)) }))
         }, null, 2)], { type: 'application/json' });
@@ -2714,6 +2719,11 @@ git push -u origin main</pre>
       initUI();
       applyDeviceClockAndNearestShower();
       renderAll();
+      document.getElementById('sliderSqm').addEventListener('input',()=>{manualSqm=true;});
+      Promise.allSettled([loadAtlas('asia',72,56,120),loadAtlas('world',-180,85,24)]).then(()=>{
+        document.getElementById('atlasStatus').textContent=atlases.length===2 ? '东亚约 1 km · 全球约 5 km' :
+          atlases.length ? '部分图层不可用，缺失区域使用估算值' : '图集加载失败，选点使用城市模型估算';
+      });
       loadSameOriginRadar();
       // Center mobile 7-day horizontal scroll on current/peak window
       const ws = document.getElementById('weekScroll');

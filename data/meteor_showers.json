@@ -1,12 +1,12 @@
 [
-  {"id":"GEM","code":"004 GEM","name":"双子座流星雨 (Geminids)","peak":"12月14日","zhr":150,"r":2.6,"ra":112,"dec":33,"vel_km_s":35,"mag_range":[-4,6.5]},
-  {"id":"PER","code":"007 PER","name":"英仙座流星雨 (Perseids)","peak":"8月13日","zhr":100,"r":2.2,"ra":48,"dec":58,"vel_km_s":59,"mag_range":[-4,6.5]},
-  {"id":"QUA","code":"010 QUA","name":"象限仪座流星雨 (Quadrantids)","peak":"1月3-4日","zhr":80,"r":2.1,"ra":230,"dec":49,"vel_km_s":41,"mag_range":[-4,6.5]},
-  {"id":"ETA","code":"031 ETA","name":"宝瓶座η流星雨 (η-Aquariids)","peak":"5月6日","zhr":50,"r":2.4,"ra":338,"dec":-1,"vel_km_s":66,"mag_range":[-3,6.5]},
-  {"id":"SDA","code":"005 SDA","name":"宝瓶座δ南流星雨 (S. δ-Aquariids)","peak":"7月31日","zhr":25,"r":2.5,"ra":340,"dec":-16,"vel_km_s":41,"mag_range":[-2,6.5]},
-  {"id":"ORI","code":"008 ORI","name":"猎户座流星雨 (Orionids)","peak":"10月21日","zhr":20,"r":2.5,"ra":95,"dec":16,"vel_km_s":66,"mag_range":[-3,6.5]},
-  {"id":"LYR","code":"006 LYR","name":"天琴座流星雨 (April Lyrids)","peak":"4月22日","zhr":18,"r":2.1,"ra":271,"dec":34,"vel_km_s":49,"mag_range":[-4,6.5]},
-  {"id":"LEO","code":"013 LEO","name":"狮子座流星雨 (Leonids)","peak":"11月17日","zhr":15,"r":2.5,"ra":152,"dec":22,"vel_km_s":71,"mag_range":[-4,6.5]},
-  {"id":"URS","code":"015 URS","name":"小熊座流星雨 (Ursids)","peak":"12月22日","zhr":10,"r":3.0,"ra":217,"dec":76,"vel_km_s":33,"mag_range":[-2,6.5]},
-  {"id":"DRA","code":"009 DRA","name":"天龙座流星雨 (Draconids)","peak":"10月8日","zhr":5,"r":2.6,"ra":263,"dec":56,"vel_km_s":21,"mag_range":[-2,6.5]}
+  {"id":"GEM","code":"004 GEM","name":"双子座流星雨 (Geminids)","solar_longitude_j2000_deg":262.2,"zhr":150,"r":2.6,"ra":112,"dec":33,"vel_km_s":35,"mag_range":[-4,6.5]},
+  {"id":"PER","code":"007 PER","name":"英仙座流星雨 (Perseids)","solar_longitude_j2000_deg":140,"zhr":100,"r":2.2,"ra":48,"dec":58,"vel_km_s":59,"mag_range":[-4,6.5]},
+  {"id":"QUA","code":"010 QUA","name":"象限仪座流星雨 (Quadrantids)","solar_longitude_j2000_deg":283.15,"zhr":80,"r":2.1,"ra":230,"dec":49,"vel_km_s":41,"mag_range":[-4,6.5]},
+  {"id":"ETA","code":"031 ETA","name":"宝瓶座η流星雨 (η-Aquariids)","solar_longitude_j2000_deg":45.5,"zhr":50,"r":2.4,"ra":338,"dec":-1,"vel_km_s":66,"mag_range":[-3,6.5]},
+  {"id":"SDA","code":"005 SDA","name":"宝瓶座δ南流星雨 (S. δ-Aquariids)","solar_longitude_j2000_deg":128,"zhr":25,"r":2.5,"ra":340,"dec":-16,"vel_km_s":41,"mag_range":[-2,6.5]},
+  {"id":"ORI","code":"008 ORI","name":"猎户座流星雨 (Orionids)","solar_longitude_j2000_deg":208,"zhr":20,"r":2.5,"ra":95,"dec":16,"vel_km_s":66,"mag_range":[-3,6.5]},
+  {"id":"LYR","code":"006 LYR","name":"天琴座流星雨 (April Lyrids)","solar_longitude_j2000_deg":32.32,"zhr":18,"r":2.1,"ra":271,"dec":34,"vel_km_s":49,"mag_range":[-4,6.5]},
+  {"id":"LEO","code":"013 LEO","name":"狮子座流星雨 (Leonids)","solar_longitude_j2000_deg":235.27,"zhr":15,"r":2.5,"ra":152,"dec":22,"vel_km_s":71,"mag_range":[-4,6.5]},
+  {"id":"URS","code":"015 URS","name":"小熊座流星雨 (Ursids)","solar_longitude_j2000_deg":270.7,"zhr":10,"r":3.0,"ra":217,"dec":76,"vel_km_s":33,"mag_range":[-2,6.5]},
+  {"id":"DRA","code":"009 DRA","name":"天龙座流星雨 (Draconids)","solar_longitude_j2000_deg":195.4,"zhr":5,"r":2.6,"ra":263,"dec":56,"vel_km_s":21,"mag_range":[-2,6.5]}
 ]

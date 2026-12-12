@@ -26,8 +26,9 @@ jobs:
           persist-credentials: false
       - run: |
           mkdir -p _site/data
-          cp index.html favicon.svg apple-touch-icon.png icon-512.png _site/
-          cp data/*.json _site/data/
+          cp astronomy.js observation.js tz.js tz-LICENSE.txt terrain.js index.html favicon.svg apple-touch-icon.png icon-512.png _site/
+          cp data/*.png data/horizons.js data/*.json _site/data/
+          cp -r data/relief _site/data/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
