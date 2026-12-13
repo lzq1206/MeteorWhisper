@@ -992,20 +992,6 @@ git push -u origin main</pre>
       return { ra, dec, L };
     }
 
-    function moonPosition(jd) {
-      const d = jd - 2451545.0;
-      const L = ((218.316 + 13.176396 * d) % 360 + 360) % 360;
-      const M = ((134.963 + 13.064993 * d) % 360 + 360) % 360;
-      const F = ((93.272 + 13.229350 * d) % 360 + 360) % 360;
-      const lam = ((L + 6.289 * Math.sin(M * DEG)) % 360 + 360) % 360;
-      const beta = 5.128 * Math.sin(F * DEG);
-      const e = (23.439 - 0.00000036 * d) * DEG;
-      const lamR = lam * DEG, betaR = beta * DEG;
-      const ra = ((Math.atan2(Math.sin(lamR) * Math.cos(e) - Math.tan(betaR) * Math.sin(e), Math.cos(lamR)) * RAD) % 360 + 360) % 360;
-      const dec = Math.asin(Math.sin(betaR) * Math.cos(e) + Math.cos(betaR) * Math.sin(e) * Math.sin(lamR)) * RAD;
-      return { ra, dec, L: lam };
-    }
-
     function earthApexEquatorial(sunL, jd) {
       const d = jd - 2451545.0;
       const lamApex = ((sunL - 90) % 360 + 360) % 360;
@@ -1057,35 +1043,33 @@ git push -u origin main</pre>
       return 0.4 * Math.exp(0.76 * (sunAltDeg + 18));
     }
 
+    // Cumulative meteor brightness distribution, normalized at limiting magnitude 6.5.
+    // Assumes the same limiting magnitude for stars and meteors.
     function meteorVisFraction(lm, r, magMin, magMax) {
-      if (lm < magMin) return 0;
-      const steps = 105, step = (magMax - magMin) / steps;
-      let totalW = 0, visW = 0;
-      const effLm = Math.min(lm, magMax);
-      for (let i = 0; i < steps; i++) {
-        const m = magMin + (i + 0.5) * step;
-        const w = Math.pow(r, m);
-        totalW += w;
-        if (m <= effLm) visW += w;
-      }
-      if (totalW <= 0) return 0;
-      let ratio = visW / totalW;
-      if (lm > 6.5) ratio = Math.pow(r, lm - 6.5);
-      return Math.min(ratio, 1.35);
+      const cutoff = Math.max(magMin, Math.min(lm, magMax));
+      const ref = Math.max(magMin, Math.min(6.5, magMax));
+      if (ref <= magMin) return 0;
+      const rate = Math.log(r);
+      if (Math.abs(rate) < 1e-9) return (cutoff - magMin) / (ref - magMin);
+      return Math.expm1(rate * (cutoff - magMin)) / Math.expm1(rate * (ref - magMin));
     }
 
     function evaluateAtMoment(dateObj, shower, params) {
       const jd = julianDateFromUTC(dateObj);
-      const sun = sunPosition(jd), moon = moonPosition(jd), apexEq = earthApexEquatorial(sun.L, jd);
+      const sun = sunPosition(jd), apexEq = earthApexEquatorial(sun.L, jd);
+      const observer = new Astronomy.Observer(params.lat, params.lon, 0);
+      const moonEq = Astronomy.Equator('Moon', dateObj, observer, true, true);
+      const moonHorizontal = Astronomy.Horizon(dateObj, observer, moonEq.ra, moonEq.dec, null);
+      const moonLight = Astronomy.Illumination('Moon', dateObj);
       const sunH = eqToHoriz(sun.ra, sun.dec, params.lat, params.lon, jd);
-      const moonH = eqToHoriz(moon.ra, moon.dec, params.lat, params.lon, jd);
+      const moonH = { az: moonHorizontal.azimuth, alt: moonHorizontal.altitude };
       const radH = eqToHoriz(shower.ra, shower.dec, params.lat, params.lon, jd);
       const apexH = eqToHoriz(apexEq.ra, apexEq.dec, params.lat, params.lon, jd);
 
-      const elong = Math.abs(((moon.L - sun.L + 180) % 360 + 360) % 360 - 180);
-      const phaseAngle = 180 - elong;
-      const moonIllum = ((1 + Math.cos(phaseAngle * DEG)) / 2) * 100;
-      const moonSep = angularSepDeg(moonH.az, moonH.alt, radH.az, Math.max(0, radH.alt));
+      const phaseAngle = moonLight.phase_angle;
+      const moonIllum = moonLight.phase_fraction * 100;
+      // Use zenith as a representative sky direction, not the meteor radiant.
+      const moonSep = 90 - moonH.alt;
 
       const deltaDays = daysFromShowerPeak(dateObj, shower);
       const rEff = dynamicPopulationIndex(shower, params.r, deltaDays, params.enableMassSeg !== false);
@@ -1105,13 +1089,13 @@ git push -u origin main</pre>
       const invNelmLp = 6.5 - deltaMLp;
       const kLp = meteorVisFraction(invNelmLp, rEff, shower.magMin, shower.magMax);
 
-      const dBMoon = ks91MoonNL(phaseAngle, moonH.alt, moonSep, Math.max(30, radH.alt), params.kExt);
+      const dBMoon = ks91MoonNL(phaseAngle, moonH.alt, moonSep, 90, params.kExt);
       const dBTwil = twilightNL(sunH.alt);
 
       const bLpMoon = bLp + dBMoon;
       const nelmLpMoon = sqmToNelm(nlToSqm(bLpMoon));
       const starsLpMoon = starsHemi(nelmLpMoon);
-      const rStarMoon = starsLp > 0 ? starsLpMoon / starsLp : 0;
+      const rStarMoon = starsLp > 0 ? Math.min(1, starsLpMoon / starsLp) : 0;
 
       const bTotal = bLp + dBMoon + dBTwil;
       const sqmTotal = sunH.alt >= 0 ? 4.0 : nlToSqm(bTotal);
@@ -1136,7 +1120,7 @@ git push -u origin main</pre>
       return {
         jd, sunH, moonH, radH, apexH, phaseAngle, moonIllum, moonSep, regime, deltaDays, rEff,
         bLp, nelmLp, starsLp, rStarLp, invNelmLp, kLp,
-        dBMoon, dBTwil, bTotal, sqmTotal, nelmTotal, starsTotal, rStarMoon, rStarTotal, kMoon, kTwil, kAllLight,
+        dBMoon, dBTwil, nelmLpMoon, bTotal, sqmTotal, nelmTotal, starsTotal, rStarMoon, rStarTotal, kMoon, kTwil, kAllLight,
         kGeo, activeZhr, zhrSpo, hrShower, hrSpo, hrObs: hrShower + hrSpo
       };
     }
@@ -2298,7 +2282,7 @@ git push -u origin main</pre>
       document.getElementById('facLp').textContent = `${(currentEval.kLp * 100).toFixed(1)}%`;
       document.getElementById('facLpSub').textContent = `星数 ${(currentEval.rStarLp * 100).toFixed(1)}%`;
       document.getElementById('facMoon').textContent = `${(currentEval.kMoon * 100).toFixed(1)}%`;
-      document.getElementById('facMoonSub').textContent = `星数再缩 ${(currentEval.rStarMoon * 100).toFixed(1)}%`;
+      document.getElementById('facMoonSub').textContent = `星数保留 ${(currentEval.rStarMoon * 100).toFixed(1)}%`;
       document.getElementById('facGeo').textContent = `${(currentEval.kGeo * 100).toFixed(1)}%`;
       document.getElementById('facGeoSub').textContent = `h_R = ${Math.max(0, currentEval.radH.alt).toFixed(1)}°`;
       document.getElementById('facSky').textContent = `${(currentEval.kTwil * 100).toFixed(0)}%`;
@@ -2326,7 +2310,7 @@ git push -u origin main</pre>
 
       document.getElementById('mathLiveBox').innerHTML = `
         <div class="subcard">1. 光污染与质量分选：距极大 ${currentEval.deltaDays >= 0 ? '+' : ''}${currentEval.deltaDays.toFixed(1)}d → r_eff=${currentEval.rEff.toFixed(2)} (${segPhase})；SQM ${state.sqm.toFixed(2)} → N★=${Math.round(currentEval.starsLp)} (${(currentEval.rStarLp * 100).toFixed(1)}%) → K_lp=${(currentEval.kLp * 100).toFixed(1)}%</div>
-        <div class="subcard">2. KS91 月光散射：α=${currentEval.phaseAngle.toFixed(1)}°, h_M=${currentEval.moonH.alt.toFixed(1)}°, ρ=${currentEval.moonSep.toFixed(1)}° → ΔB=+${currentEval.dBMoon.toFixed(1)} nL → 星空再缩 ${(currentEval.rStarMoon * 100).toFixed(1)}% → K_moon=${(currentEval.kMoon * 100).toFixed(1)}%</div>
+        <div class="subcard">2. KS91 月光散射：α=${currentEval.phaseAngle.toFixed(1)}°, h_M=${currentEval.moonH.alt.toFixed(1)}°, 天顶角距=${currentEval.moonSep.toFixed(1)}° → ΔB=+${currentEval.dBMoon.toFixed(1)} nL → 极限星等 ${currentEval.nelmLp.toFixed(2)} → ${currentEval.nelmLpMoon.toFixed(2)} → 星数保留 ${(currentEval.rStarMoon * 100).toFixed(1)}% → 流星保留 ${(currentEval.kMoon * 100).toFixed(1)}%</div>
         <div class="subcard">3. 几何与向点追击：群内 ${currentEval.hrShower.toFixed(1)} (sin^γ=${currentEval.kGeo.toFixed(2)}) + 偶发 ${currentEval.hrSpo.toFixed(1)} (h_apex=${currentEval.apexH.alt.toFixed(1)}°) = ${currentEval.hrObs.toFixed(1)} 颗/时</div>
       `;
 
