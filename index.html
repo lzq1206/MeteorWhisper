@@ -632,8 +632,8 @@
               <input id="sliderZhr" type="range" min="5" max="250" step="1" value="150" />
             </div>
             <div>
-              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">基准种群指数 r（亮度分布斜率）</span><span id="valR" class="mono">2.20</span></div>
-              <input id="sliderR" type="range" min="1.8" max="3.4" step="0.05" value="2.2" />
+              <div class="row-between" style="font-size:12px;"><span style="color:var(--text-2);">基准群体指数 r（亮度分布斜率）</span><span id="valR" class="mono">2.60</span></div>
+              <input id="sliderR" type="range" min="1.8" max="3.4" step="0.05" value="2.6" />
             </div>
           </div>
 
@@ -654,7 +654,7 @@
               <input id="chkApex" type="checkbox" checked />
             </label>
             <label class="row-between" style="cursor:pointer;">
-              <span style="color:var(--text-2);">P-R 质量分选（极大及极大后更亮）</span>
+              <span style="color:var(--text-2);">模拟质量分选（双子座、象限仪座）</span>
               <input id="chkMassSeg" type="checkbox" checked />
             </label>
             <div id="physicsStatusNote" class="mono" style="font-size:11px;color:var(--muted);">--</div>
@@ -667,10 +667,16 @@
         <div id="tab-analysis" class="tab-content hidden" style="display:flex;flex-direction:column;gap:16px;">
           <div>
             <div class="row-between" style="margin-bottom:6px;">
-              <span style="font-size:12px;color:var(--text-2);">流星亮度星等区间分布（−4 等至 +6 等）</span>
+              <span style="font-size:12px;color:var(--text-2);">群内流星分布（颗/时）</span>
               <span id="cutoffTag" class="mono" style="font-size:11px;color:var(--muted);">截断 +--</span>
             </div>
             <div class="chart-box-sm"><canvas id="magCanvas"></canvas></div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.65">
+              横轴为各组星等上限，白色为预计可见部分，灰色为天光遮蔽部分。
+              <div id="brightShare" style="color:var(--text-2)"></div>
+              <div id="profileNote"></div>
+              占比以 +6.5 等及更亮的群内流星为基准。火流星占比由 r 外推，亮端不确定性较大。
+            </div>
           </div>
           <div class="divider" style="margin-top:0;">
             <div style="font-size:12px;color:var(--text-2);margin-bottom:6px;">星空留存比例 → 流星留存比例幂律逆推</div>
@@ -713,16 +719,16 @@ git push -u origin main</pre>
     // 1. Grounded Astronomical Datasets & Offline China/Global Gazetteer
     // =========================================================================
     const METEOR_SHOWERS = [
-      { id: 'GEM', code: '004 GEM', name: '双子座流星雨 (Geminids)', zhr: 150, r: 2.2, rPre: 2.75, rPost: 2.00, ra: 112, dec: 33, vel: 35, magMin: -4, magMax: 6.5, tauPre: 2.2, tauPost: 1.0 },
-      { id: 'PER', code: '007 PER', name: '英仙座流星雨 (Perseids)', zhr: 100, r: 2.2, rPre: 2.55, rPost: 2.05, ra: 48, dec: 58, vel: 59, magMin: -4, magMax: 6.5, tauPre: 2.6, tauPost: 1.8 },
-      { id: 'QUA', code: '010 QUA', name: '象限仪座流星雨 (Quadrantids)', zhr: 80, r: 2.1, rPre: 2.70, rPost: 2.05, ra: 230, dec: 49, vel: 41, magMin: -4, magMax: 6.5, tauPre: 0.65, tauPost: 0.55 },
-      { id: 'ETA', code: '031 ETA', name: '宝瓶座η流星雨 (η-Aquariids)', zhr: 50, r: 2.4, rPre: 2.65, rPost: 2.25, ra: 338, dec: -1, vel: 66, magMin: -3, magMax: 6.5, tauPre: 3.2, tauPost: 3.5 },
-      { id: 'SDA', code: '005 SDA', name: '宝瓶座δ南流星雨 (S. δ-Aquariids)', zhr: 25, r: 2.5, rPre: 2.95, rPost: 2.35, ra: 340, dec: -16, vel: 41, magMin: -2, magMax: 6.5, tauPre: 3.4, tauPost: 3.8 },
-      { id: 'ORI', code: '008 ORI', name: '猎户座流星雨 (Orionids)', zhr: 20, r: 2.5, rPre: 2.75, rPost: 2.35, ra: 95, dec: 16, vel: 66, magMin: -3, magMax: 6.5, tauPre: 2.8, tauPost: 3.0 },
-      { id: 'LYR', code: '006 LYR', name: '天琴座流星雨 (April Lyrids)', zhr: 18, r: 2.1, rPre: 2.55, rPost: 2.00, ra: 271, dec: 34, vel: 49, magMin: -4, magMax: 6.5, tauPre: 1.1, tauPost: 1.0 },
-      { id: 'LEO', code: '013 LEO', name: '狮子座流星雨 (Leonids)', zhr: 15, r: 2.5, rPre: 2.75, rPost: 2.20, ra: 152, dec: 22, vel: 71, magMin: -4, magMax: 6.5, tauPre: 1.2, tauPost: 1.1 },
-      { id: 'URS', code: '015 URS', name: '小熊座流星雨 (Ursids)', zhr: 10, r: 3.0, rPre: 3.15, rPost: 2.75, ra: 217, dec: 76, vel: 33, magMin: -2, magMax: 6.5, tauPre: 0.9, tauPost: 0.9 },
-      { id: 'DRA', code: '009 DRA', name: '天龙座流星雨 (Draconids)', zhr: 5, r: 2.6, rPre: 2.85, rPost: 2.45, ra: 263, dec: 56, vel: 21, magMin: -2, magMax: 6.5, tauPre: 0.6, tauPost: 0.6 }
+      { id: 'GEM', code: '004 GEM', name: '双子座流星雨 (Geminids)', zhr: 150, r: 2.6, ra: 112, dec: 33, vel: 35, tauPre: 2.2, tauPost: 1.0 },
+      { id: 'PER', code: '007 PER', name: '英仙座流星雨 (Perseids)', zhr: 100, r: 2.2, ra: 48, dec: 58, vel: 59, tauPre: 2.6, tauPost: 1.8 },
+      { id: 'QUA', code: '010 QUA', name: '象限仪座流星雨 (Quadrantids)', zhr: 80, r: 2.5, ra: 230, dec: 49, vel: 41, tauPre: 0.65, tauPost: 0.55 },
+      { id: 'ETA', code: '031 ETA', name: '宝瓶座η流星雨 (η-Aquariids)', zhr: 50, r: 2.4, ra: 338, dec: -1, vel: 66, tauPre: 3.2, tauPost: 3.5 },
+      { id: 'SDA', code: '005 SDA', name: '宝瓶座δ南流星雨 (S. δ-Aquariids)', zhr: 25, r: 2.5, ra: 340, dec: -16, vel: 41, tauPre: 3.4, tauPost: 3.8 },
+      { id: 'ORI', code: '008 ORI', name: '猎户座流星雨 (Orionids)', zhr: 20, r: 2.5, ra: 95, dec: 16, vel: 66, tauPre: 2.8, tauPost: 3.0 },
+      { id: 'LYR', code: '006 LYR', name: '天琴座流星雨 (April Lyrids)', zhr: 18, r: 2.1, ra: 271, dec: 34, vel: 49, tauPre: 1.1, tauPost: 1.0 },
+      { id: 'LEO', code: '013 LEO', name: '狮子座流星雨 (Leonids)', zhr: 15, r: 2.5, ra: 152, dec: 22, vel: 71, tauPre: 1.2, tauPost: 1.1 },
+      { id: 'URS', code: '015 URS', name: '小熊座流星雨 (Ursids)', zhr: 10, r: 2.8, ra: 217, dec: 76, vel: 33, tauPre: 0.9, tauPost: 0.9 },
+      { id: 'DRA', code: '009 DRA', name: '天龙座流星雨 (Draconids)', zhr: 5, r: 2.6, ra: 263, dec: 56, vel: 21, tauPre: 0.6, tauPost: 0.6 }
     ];
 
     const CITIES = [
@@ -954,21 +960,22 @@ git push -u origin main</pre>
       return Math.exp(-Math.abs(deltaDays) / Math.max(0.3, tau));
     }
 
+    // Illustrative [hours from annual maximum, r] knots, not measured annual fits.
+    // The IMO calendar supplies the reference r, not the timing or depth of these dips.
+    const populationProfiles = {
+      GEM: [[-48, 2.6], [-24, 2.55], [-12, 2.45], [0, 2.0], [6, 1.9], [12, 2.0], [24, 2.3], [48, 2.6]],
+      QUA: [[-12, 2.5], [0, 2.1], [3, 2.1], [18, 2.5]]
+    };
+
     function dynamicPopulationIndex(shower, baseR, deltaDays, enableSegregation) {
-      if (!enableSegregation) return baseR;
-      const shift = baseR - shower.r;
-      let rVal = shower.r;
-      if (deltaDays < 0) {
-        const frac = 1 - Math.exp(deltaDays / Math.max(0.8, shower.tauPre));
-        rVal = shower.r + (shower.rPre - shower.r) * frac;
-      } else if (deltaDays <= 1.5) {
-        const frac = Math.min(1, deltaDays / 0.8);
-        rVal = shower.r + (shower.rPost - shower.r) * frac;
-      } else {
-        const relax = 1 - Math.exp(-(deltaDays - 1.5) / Math.max(1.0, shower.tauPost * 1.5));
-        rVal = shower.rPost + (shower.r + 0.15 - shower.rPost) * relax;
-      }
-      return Math.max(1.75, Math.min(3.5, Number((rVal + shift).toFixed(2))));
+      const profile = populationProfiles[shower.id];
+      if (!enableSegregation || !profile) return baseR;
+      const hour = deltaDays * 24;
+      if (hour <= profile[0][0] || hour >= profile[profile.length - 1][0]) return baseR;
+      const i = profile.findIndex(([h]) => h >= hour);
+      const [h0, r0] = profile[i - 1], [h1, r1] = profile[i];
+      const r = r0 + (r1 - r0) * (hour - h0) / (h1 - h0);
+      return Math.max(1.75, Math.min(3.5, baseR + (r - shower.r)));
     }
 
     function julianDateFromUTC(dateObj) {
@@ -1045,7 +1052,9 @@ git push -u origin main</pre>
 
     // Cumulative meteor brightness distribution, normalized at limiting magnitude 6.5.
     // Assumes the same limiting magnitude for stars and meteors.
-    function meteorVisFraction(lm, r, magMin, magMax) {
+    function meteorVisFraction(lm, r, magMin = -Infinity, magMax = 6.5) {
+      // Integrate r^m over the full bright tail for shower meteors (r > 1).
+      if (magMin === -Infinity) return Math.pow(r, Math.min(lm, 6.5) - 6.5);
       const cutoff = Math.max(magMin, Math.min(lm, magMax));
       const ref = Math.max(magMin, Math.min(6.5, magMax));
       if (ref <= magMin) return 0;
@@ -1087,7 +1096,7 @@ git push -u origin main</pre>
       const rStarLp = starsLp / N_STARS_REF_65;
       const deltaMLp = -(1 / BETA_STAR) * Math.log10(Math.max(rStarLp, 1e-6));
       const invNelmLp = 6.5 - deltaMLp;
-      const kLp = meteorVisFraction(invNelmLp, rEff, shower.magMin, shower.magMax);
+      const kLp = meteorVisFraction(invNelmLp, rEff);
 
       const dBMoon = ks91MoonNL(phaseAngle, moonH.alt, moonSep, 90, params.kExt);
       const dBTwil = twilightNL(sunH.alt);
@@ -1103,9 +1112,9 @@ git push -u origin main</pre>
       const starsTotal = sunH.alt >= 0 ? 0 : starsHemi(nelmTotal);
       const rStarTotal = starsTotal / N_STARS_REF_65;
 
-      const kLpMoon = meteorVisFraction(nelmLpMoon, rEff, shower.magMin, shower.magMax);
+      const kLpMoon = meteorVisFraction(nelmLpMoon, rEff);
       const kMoon = kLp > 0 ? Math.min(1, kLpMoon / kLp) : 0;
-      const kAllLight = sunH.alt >= -4 ? 0 : meteorVisFraction(nelmTotal, rEff, shower.magMin, shower.magMax);
+      const kAllLight = sunH.alt >= -4 ? 0 : meteorVisFraction(nelmTotal, rEff);
       const kTwil = kLpMoon > 0 ? Math.min(1, kAllLight / kLpMoon) : 0;
 
       const kGeo = radH.alt > 0 ? Math.pow(Math.sin(radH.alt * DEG), params.gamma) : 0;
@@ -1139,7 +1148,7 @@ git push -u origin main</pre>
       minutesFromNoon: 840,
       sqm: 20.4,
       zhr: 150,
-      r: 2.2,
+      r: 2.6,
       gamma: 1.0,
       kExt: 0.17,
       simSpeed: 40,
@@ -1658,25 +1667,31 @@ git push -u origin main</pre>
         const { ctx, W, H } = mc;
         const pad = { l: 34, r: 10, t: 10, b: 22 };
         const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
-        const bins = [];
-        let sumW = 0;
-        for (let m = -4; m <= 6; m++) {
-          const w = m >= shower.magMin ? Math.pow(currentEval.rEff, m) : 0;
-          bins.push({ m, w }); sumW += w;
-        }
-        const scale = currentEval.activeZhr * currentEval.kGeo * currentEval.kTwil;
-        const maxV = Math.max(1, ...bins.map(b => sumW > 0 ? (scale * b.w) / sumW : 0));
+        const scale = currentEval.activeZhr * currentEval.kGeo;
+        const cdf = m => meteorVisFraction(m, currentEval.rEff);
+        const edges = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 6.5];
+        const bins = edges.map((m, i) => {
+          const lo = i ? cdf(edges[i - 1]) : 0;
+          const hi = cdf(m);
+          const visible = Math.max(0, Math.min(hi, currentEval.kAllLight) - lo);
+          return { m, total: scale * (hi - lo), visible: scale * visible };
+        });
+        const maxV = Math.max(1, ...bins.map(b => b.total));
         const bw = cw / bins.length;
         ctx.font = '10px ui-monospace, monospace';
         bins.forEach((b, i) => {
-          const val = sumW > 0 ? (scale * b.w) / sumW : 0;
-          const bh = (val / maxV) * ch;
-          const x = pad.l + i * bw + 3, y = pad.t + ch - bh;
-          ctx.fillStyle = b.m <= currentEval.nelmTotal ? '#eef0f4' : (b.m <= currentEval.invNelmLp ? 'rgba(192,132,252,0.55)' : 'rgba(100,116,139,0.32)');
-          ctx.fillRect(x, y, Math.max(4, bw - 6), bh);
-          ctx.fillStyle = '#697080'; ctx.textAlign = 'center';
-          ctx.fillText((b.m > 0 ? '+' : '') + b.m, pad.l + i * bw + bw / 2, H - 6);
+          const x = pad.l + i * bw + 2;
+          const bar = (v, color) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, pad.t + ch, Math.max(1, bw - 4), -v / maxV * ch);
+          };
+          bar(b.total, 'rgba(100,116,139,0.4)');
+          bar(b.visible, '#eef0f4');
+          ctx.fillStyle = '#909aae'; ctx.textAlign = 'center';
+          ctx.fillText(i ? String(b.m) : '≤−4', pad.l + (i + 0.5) * bw, H - 6);
         });
+        document.getElementById('brightShare').textContent =
+          `r = ${currentEval.rEff.toFixed(2)} · 亮流星（≤ 0 等）${(100 * cdf(0)).toFixed(2)}% · 火流星（≤ −4 等）${(100 * cdf(-4)).toFixed(3)}%`;
         ctx.fillStyle = '#697080'; ctx.textAlign = 'right';
         ctx.fillText(maxV.toFixed(0), pad.l - 5, pad.t + 8);
         ctx.fillText('0', pad.l - 5, pad.t + ch);
@@ -2012,9 +2027,18 @@ git push -u origin main</pre>
 
     let fisheyeMeteors = [], lastAnimTs = performance.now(), spawnAcc = 0;
 
+    // Rate already includes sky losses. Sample conditional on being visible.
+    function visibleMagnitude(limit, r, u, min = -Infinity) {
+      const faint = Math.min(limit, 6.5);
+      const lower = Math.pow(r, min - faint);
+      return faint + Math.log1p(-u * (1 - lower)) / Math.log(r);
+    }
+
     function spawn3DMeteor(ev, shower) {
-      if (ev.radH.alt <= 1) return;
-      const uR = horizToVec(ev.radH.az, ev.radH.alt);
+      const sporadic = Math.random() * ev.hrObs < ev.hrSpo;
+      const uR = sporadic
+        ? horizToVec(Math.random() * 360, Math.asin(Math.sqrt(Math.random())) / DEG)
+        : horizToVec(ev.radH.az, ev.radH.alt);
       const h1 = 104 + Math.random() * 10, h2 = 82 + Math.random() * 10;
       const radDist = Math.sqrt(Math.random()) * 320, theta = Math.random() * Math.PI * 2;
       const x1 = radDist * Math.cos(theta), y1 = radDist * Math.sin(theta), z1 = h1;
@@ -2026,8 +2050,11 @@ git push -u origin main</pre>
         pts.push(vecToHoriz(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t));
       }
       if (pts[0].alt < 2 && pts[7].alt < 2) return;
-      const bright = Math.random() < 0.14 ? 2.2 : (0.95 + Math.random() * 0.85);
-      fisheyeMeteors.push({ pts, life: 0, maxLife: Math.max(0.22, Math.min(0.95, pathLen / Math.max(20, shower.vel))), width: bright, isFireball: bright > 2.0 });
+      const mag = sporadic
+        ? visibleMagnitude(ev.nelmTotal, 3, Math.random(), -3)
+        : visibleMagnitude(ev.nelmTotal, ev.rEff, Math.random());
+      const width = Math.min(3.5, 0.75 + (6.5 - mag) * 0.18);
+      fisheyeMeteors.push({ pts, life: 0, maxLife: Math.max(0.22, Math.min(0.95, pathLen / Math.max(20, shower.vel))), width, isFireball: mag <= -4 });
     }
 
     function animateFisheye(now) {
@@ -2301,15 +2328,22 @@ git push -u origin main</pre>
       document.getElementById('valGamma').textContent = state.gamma.toFixed(2);
       document.getElementById('valKext').textContent = `${state.kExt.toFixed(2)} mag/am`;
 
-      const segPhase = currentEval.deltaDays < -0.4 ? '极大前偏暗' : (currentEval.deltaDays <= 1.5 ? '极大/后偏亮' : '后期回稳');
-      document.getElementById('physicsStatusNote').textContent = `动态 r_eff=${currentEval.rEff.toFixed(2)} (${segPhase}) · 向点 ${currentEval.apexH.alt.toFixed(0)}° → 偶发 +${currentEval.hrSpo.toFixed(1)} 颗/时`;
+      const shift = currentEval.rEff - state.r;
+      document.getElementById('profileNote').textContent = !state.enableMassSeg ? '质量分选已关闭，使用基准 r。' :
+        shower.id === 'GEM' ? '经验模拟：极大后约 6 小时亮流星占比最高，实际峰时和幅度因年而异。' :
+        shower.id === 'QUA' ? '经验模拟：极大附近亮流星占比升高，随后逐渐回落。' :
+        '缺少稳定的逐时变化依据，使用固定 r。';
+      const segPhase = !state.enableMassSeg ? '已关闭分选' :
+        !populationProfiles[shower.id] ? '固定指数' :
+        Math.abs(shift) < 0.005 ? '基准分布' : shift < 0 ? '亮流星占比升高' : '暗流星占比升高';
+      document.getElementById('physicsStatusNote').textContent = `当前 r=${currentEval.rEff.toFixed(2)} (${segPhase}) · 向点 ${currentEval.apexH.alt.toFixed(0)}° → 偶发 +${currentEval.hrSpo.toFixed(1)} 颗/时`;
       document.getElementById('bestWindowNote').textContent = bestPt && bestPt.hrObs > 0.2
         ? `今夜峰值预计出现在 ${bestLabel}，辐射点高度 ${bestPt.radH.alt.toFixed(1)}°，实际可见流量约 ${bestPt.hrObs.toFixed(1)} 颗/小时（平均约 ${(60 / bestPt.hrObs).toFixed(1)} 分钟 1 颗）。`
         : '当前日期与地点下辐射点过低或受强光干扰，建议切换观测日期或周边暗空点。';
-      document.getElementById('cutoffTag').textContent = currentEval.nelmTotal > 0 ? `截断 +${currentEval.nelmTotal.toFixed(2)} 等` : '白昼/强暮光';
+      document.getElementById('cutoffTag').textContent = currentEval.sunH.alt < -4 ? `截断 ${currentEval.nelmTotal >= 0 ? '+' : ''}${currentEval.nelmTotal.toFixed(2)} 等` : '白昼/强暮光';
 
       document.getElementById('mathLiveBox').innerHTML = `
-        <div class="subcard">1. 光污染与质量分选：距极大 ${currentEval.deltaDays >= 0 ? '+' : ''}${currentEval.deltaDays.toFixed(1)}d → r_eff=${currentEval.rEff.toFixed(2)} (${segPhase})；SQM ${state.sqm.toFixed(2)} → N★=${Math.round(currentEval.starsLp)} (${(currentEval.rStarLp * 100).toFixed(1)}%) → K_lp=${(currentEval.kLp * 100).toFixed(1)}%</div>
+        <div class="subcard">1. 光污染与质量分选：距极大 ${currentEval.deltaDays >= 0 ? '+' : ''}${(currentEval.deltaDays * 24).toFixed(1)} 小时 → r_eff=${currentEval.rEff.toFixed(2)} (${segPhase})；SQM ${state.sqm.toFixed(2)} → N★=${Math.round(currentEval.starsLp)} (${(currentEval.rStarLp * 100).toFixed(1)}%) → K_lp=${(currentEval.kLp * 100).toFixed(1)}%</div>
         <div class="subcard">2. KS91 月光散射：α=${currentEval.phaseAngle.toFixed(1)}°, h_M=${currentEval.moonH.alt.toFixed(1)}°, 天顶角距=${currentEval.moonSep.toFixed(1)}° → ΔB=+${currentEval.dBMoon.toFixed(1)} nL → 极限星等 ${currentEval.nelmLp.toFixed(2)} → ${currentEval.nelmLpMoon.toFixed(2)} → 星数保留 ${(currentEval.rStarMoon * 100).toFixed(1)}% → 流星保留 ${(currentEval.kMoon * 100).toFixed(1)}%</div>
         <div class="subcard">3. 几何与向点追击：群内 ${currentEval.hrShower.toFixed(1)} (sin^γ=${currentEval.kGeo.toFixed(2)}) + 偶发 ${currentEval.hrSpo.toFixed(1)} (h_apex=${currentEval.apexH.alt.toFixed(1)}°) = ${currentEval.hrObs.toFixed(1)} 颗/时</div>
       `;
